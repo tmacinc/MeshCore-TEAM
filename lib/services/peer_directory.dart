@@ -597,6 +597,11 @@ class PeerDirectory extends ChangeNotifier {
         if (theirApp) continue;
 
         if (ownKey || (key == null && ownName)) {
+          // A radio we configured and left as an autonomous tracker is a
+          // teammate on the map, not our own traffic.
+          if ((await _dao.getLocation(p.id))?.isAutonomousDevice ?? false) {
+            continue;
+          }
           debugPrint('[Peers] 👤 Dropping our own radio "${p.radioName}" '
               'from the group (peer ${p.id})');
           await _delete(p);

@@ -1534,6 +1534,10 @@ class MessageRepository {
       senderName: senderName,
       receivedChannelIdx: receivedChannelIdx,
       logTag: 'TELREC',
+      // This app never sends the autonomous sentinel, so an autonomous beacon
+      // is a tracker (perhaps one we configured), not our own traffic relayed
+      // back by a radio we used to carry.
+      senderProvenForeign: telemetry.isAutonomousDevice,
     );
     if (sender == null) return;
     final peer = sender.resolution.peer;
