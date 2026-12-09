@@ -1446,14 +1446,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'App-gesteuerte intelligente Weiterleitung nutzen, solange der Camp-Modus aktiv ist';
 
   @override
-  String get autonomousModeDescription =>
-      'Konfiguriert die autonome Standortverfolgung der Firmware. Verwendet die Werte aus den Standortverfolgungs-Einstellungen.';
-
-  @override
-  String get autonomousModeSettingsHint =>
-      'Intervall, Distanz oder Kanal änderst du unter App-Einstellungen → Standort → Standortverfolgung. Dieser Schalter aktiviert nicht die Standortverfolgung der App.';
-
-  @override
   String get noGpsFixWarning =>
       'Noch kein GPS-Fix. Telemetrie wird erst gesendet, wenn das Companion-Funkgerät eine gültige GPS-Position hat.';
 
@@ -1469,20 +1461,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get selectACampPreset => 'Wähle ein Camp-Preset';
 
   @override
-  String get autonomousRejectedNoGpsUnit =>
-      'Firmware hat die autonome Aktivierung abgelehnt (ERR 6). Dieses Gerät hat keine GPS-Einheit.';
-
-  @override
   String get autonomousVerifyFailed =>
       'Autonome Einstellungen konnten nach dem Schreiben nicht überprüft werden. Verbindung prüfen und erneut versuchen.';
 
   @override
   String get autonomousSettingsDidNotStick =>
       'Autonome Einstellungen wurden nach dem Schreiben nicht übernommen. Bitte erneut versuchen.';
-
-  @override
-  String get failedToApplySettingsAutonomousHint =>
-      'Einstellungen konnten nicht angewendet werden. Beim Aktivieren des autonomen Modus muss das Companion-GPS aktiv sein und einen gültigen Fix haben.';
 
   @override
   String get failedToApplyRadioSettings =>
@@ -2210,4 +2194,57 @@ class AppLocalizationsDe extends AppLocalizations {
   String whatsNewVersion(String version) {
     return 'Version $version';
   }
+
+  @override
+  String get trackerButton => 'Tracker';
+
+  @override
+  String get trackerTitle => 'Tracker-Modus';
+
+  @override
+  String get trackerDescription =>
+      'Das Funkgerät läuft eigenständig als GPS-Tracker und erscheint unter eigenem Namen auf der Teamkarte. Solange der Tracker-Modus an ist, sendet dieses Telefon nichts Eigenes über dieses Funkgerät.';
+
+  @override
+  String get trackerEnabled => 'Als Tracker betreiben';
+
+  @override
+  String get trackerNoPrivateChannel =>
+      'Füge diesem Funkgerät zuerst einen privaten Kanal hinzu. Der Tracker sendet seine Position darauf.';
+
+  @override
+  String get trackerName => 'Tracker-Name';
+
+  @override
+  String trackerNameHint(String radioName) {
+    return 'Leer: Teammitglieder sehen den Funkgerätnamen, $radioName';
+  }
+
+  @override
+  String get trackerNameTooLong =>
+      'Zu lang: höchstens 24 Bytes (ein Emoji oder Umlaut zählt mehrfach)';
+
+  @override
+  String get trackerNameInvalid =>
+      'Entferne Zeilenumbrüche und andere Steuerzeichen';
+
+  @override
+  String get trackerNameUnsupported =>
+      'Aktualisiere die Firmware dieses Funkgeräts, um dem Tracker einen eigenen Namen zu geben. Bis dahin sehen Teammitglieder den Funkgerätnamen.';
+
+  @override
+  String get trackerNoGpsUnit =>
+      'Dieses Funkgerät hat kein GPS und kann daher nicht als Tracker laufen.';
+
+  @override
+  String get trackerNameRejected =>
+      'Das Funkgerät hat den Tracker-Namen abgelehnt. Prüfe ihn und versuche es erneut.';
+
+  @override
+  String get trackerSaveFailed =>
+      'Die Tracker-Einstellungen konnten nicht gespeichert werden. Prüfe die Verbindung und versuche es erneut.';
+
+  @override
+  String get trackerReadFailed =>
+      'Die Tracker-Einstellungen konnten nicht vom Funkgerät gelesen werden.';
 }

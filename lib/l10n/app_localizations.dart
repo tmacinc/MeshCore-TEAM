@@ -2568,18 +2568,6 @@ abstract class AppLocalizations {
   /// **'Use app-managed smart forwarding while camp mode is active'**
   String get smartForwardingDescription;
 
-  /// No description provided for @autonomousModeDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Configures firmware autonomous tracking. Uses values from Location Tracking settings.'**
-  String get autonomousModeDescription;
-
-  /// No description provided for @autonomousModeSettingsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'To change interval, distance or channel, use App Settings → Location → Location Tracking. This toggle does not turn on app tracking.'**
-  String get autonomousModeSettingsHint;
-
   /// No description provided for @noGpsFixWarning.
   ///
   /// In en, this message translates to:
@@ -2604,12 +2592,6 @@ abstract class AppLocalizations {
   /// **'Select a camp preset'**
   String get selectACampPreset;
 
-  /// No description provided for @autonomousRejectedNoGpsUnit.
-  ///
-  /// In en, this message translates to:
-  /// **'Firmware rejected autonomous enable (ERR 6). This device does not have a GPS unit.'**
-  String get autonomousRejectedNoGpsUnit;
-
   /// No description provided for @autonomousVerifyFailed.
   ///
   /// In en, this message translates to:
@@ -2621,12 +2603,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Autonomous settings did not stick after write. Please retry.'**
   String get autonomousSettingsDidNotStick;
-
-  /// No description provided for @failedToApplySettingsAutonomousHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to apply settings. If enabling autonomous, ensure companion GPS is enabled and has a valid fix.'**
-  String get failedToApplySettingsAutonomousHint;
 
   /// No description provided for @failedToApplyRadioSettings.
   ///
@@ -3737,6 +3713,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Version {version}'**
   String whatsNewVersion(String version);
+
+  /// No description provided for @trackerButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracker'**
+  String get trackerButton;
+
+  /// No description provided for @trackerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracker mode'**
+  String get trackerTitle;
+
+  /// No description provided for @trackerDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio runs on its own as a GPS tracker and appears on the team map under its own name. While tracker mode is on, this phone sends nothing of its own through this radio.'**
+  String get trackerDescription;
+
+  /// No description provided for @trackerEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Run as a tracker'**
+  String get trackerEnabled;
+
+  /// No description provided for @trackerNoPrivateChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a private channel to this radio first. The tracker sends its position on it.'**
+  String get trackerNoPrivateChannel;
+
+  /// No description provided for @trackerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracker name'**
+  String get trackerName;
+
+  /// No description provided for @trackerNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank: teammates see the radio name, {radioName}'**
+  String trackerNameHint(String radioName);
+
+  /// No description provided for @trackerNameTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long: at most 24 bytes (an emoji or accented letter counts as several)'**
+  String get trackerNameTooLong;
+
+  /// No description provided for @trackerNameInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove line breaks and other control characters'**
+  String get trackerNameInvalid;
+
+  /// No description provided for @trackerNameUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Update this radio\'s firmware to give the tracker its own name. Until then teammates see the radio name.'**
+  String get trackerNameUnsupported;
+
+  /// No description provided for @trackerNoGpsUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'This radio has no GPS, so it can\'t run as a tracker.'**
+  String get trackerNoGpsUnit;
+
+  /// No description provided for @trackerNameRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio rejected the tracker name. Check it and try again.'**
+  String get trackerNameRejected;
+
+  /// No description provided for @trackerSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the tracker settings. Check the connection and try again.'**
+  String get trackerSaveFailed;
+
+  /// No description provided for @trackerReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the tracker settings from the radio.'**
+  String get trackerReadFailed;
 }
 
 class _AppLocalizationsDelegate

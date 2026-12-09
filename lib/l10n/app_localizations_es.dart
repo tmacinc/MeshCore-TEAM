@@ -1467,14 +1467,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'Usar reenvío inteligente gestionado por la aplicación mientras el modo campamento está activo';
 
   @override
-  String get autonomousModeDescription =>
-      'Configura el seguimiento autónomo del firmware. Usa los valores de los ajustes de seguimiento de ubicación.';
-
-  @override
-  String get autonomousModeSettingsHint =>
-      'Para cambiar el intervalo, la distancia o el canal, ve a Ajustes de la app → Ubicación → Seguimiento de ubicación. Este interruptor no activa el seguimiento de la app.';
-
-  @override
   String get noGpsFixWarning =>
       'Aún sin señal GPS. No se enviará telemetría hasta que la radio obtenga una posición GPS válida.';
 
@@ -1490,20 +1482,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get selectACampPreset => 'Selecciona un ajuste de campamento';
 
   @override
-  String get autonomousRejectedNoGpsUnit =>
-      'El firmware rechazó activar el modo autónomo (ERR 6). Este dispositivo no tiene GPS.';
-
-  @override
   String get autonomousVerifyFailed =>
       'No se pudieron verificar los ajustes autónomos tras escribirlos. Comprueba la conexión y reinténtalo.';
 
   @override
   String get autonomousSettingsDidNotStick =>
       'Los ajustes autónomos no se aplicaron tras escribirlos. Inténtalo de nuevo.';
-
-  @override
-  String get failedToApplySettingsAutonomousHint =>
-      'No se pudieron aplicar los ajustes. Si activas el modo autónomo, asegúrate de que el GPS esté activado y con señal válida.';
 
   @override
   String get failedToApplyRadioSettings =>
@@ -2239,4 +2223,57 @@ class AppLocalizationsEs extends AppLocalizations {
   String whatsNewVersion(String version) {
     return 'Versión $version';
   }
+
+  @override
+  String get trackerButton => 'Rastreador';
+
+  @override
+  String get trackerTitle => 'Modo rastreador';
+
+  @override
+  String get trackerDescription =>
+      'La radio funciona por sí sola como rastreador GPS y aparece en el mapa del equipo con su propio nombre. Mientras el modo rastreador esté activado, este teléfono no envía nada propio a través de esta radio.';
+
+  @override
+  String get trackerEnabled => 'Funcionar como rastreador';
+
+  @override
+  String get trackerNoPrivateChannel =>
+      'Primero añade un canal privado a esta radio. El rastreador envía su posición por él.';
+
+  @override
+  String get trackerName => 'Nombre del rastreador';
+
+  @override
+  String trackerNameHint(String radioName) {
+    return 'En blanco: tus compañeros ven el nombre de la radio, $radioName';
+  }
+
+  @override
+  String get trackerNameTooLong =>
+      'Demasiado largo: 24 bytes como máximo (un emoji o una letra con tilde cuenta como varios)';
+
+  @override
+  String get trackerNameInvalid =>
+      'Quita los saltos de línea y otros caracteres de control';
+
+  @override
+  String get trackerNameUnsupported =>
+      'Actualiza el firmware de esta radio para darle al rastreador su propio nombre. Hasta entonces, tus compañeros ven el nombre de la radio.';
+
+  @override
+  String get trackerNoGpsUnit =>
+      'Esta radio no tiene GPS, así que no puede funcionar como rastreador.';
+
+  @override
+  String get trackerNameRejected =>
+      'La radio rechazó el nombre del rastreador. Revísalo e inténtalo de nuevo.';
+
+  @override
+  String get trackerSaveFailed =>
+      'No se pudieron guardar los ajustes del rastreador. Comprueba la conexión e inténtalo de nuevo.';
+
+  @override
+  String get trackerReadFailed =>
+      'No se pudieron leer los ajustes del rastreador desde la radio.';
 }

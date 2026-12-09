@@ -75,6 +75,7 @@ class TelemetrySendService extends ChangeNotifier {
 
   bool _started = false;
   bool _syncWasComplete = false;
+  bool _radioWasTracker = false;
 
   TelemetrySendService({
     required SettingsService settings,
@@ -157,6 +158,12 @@ class TelemetrySendService extends ChangeNotifier {
   }
 
   void _onBatteryChanged() {
+    // The connected radio turning into a tracker (or back) starts or stops us.
+    if (_radioIsTracker != _radioWasTracker) {
+      _radioWasTracker = _radioIsTracker;
+      _applyConfigAndMaybeStart();
+    }
+
     // Re-apply config when sync first completes — channel lookup may have
     // failed at connect time because channels weren't synced yet.
     final syncNowComplete = _connectionViewModel.syncStatus.isComplete;
@@ -235,6 +242,11 @@ class TelemetrySendService extends ChangeNotifier {
     return s.telemetryEnabled && (s.telemetryChannelHash?.isNotEmpty ?? false);
   }
 
+  /// A radio with autonomous mode on is a tracker with its own identity: the
+  /// phone sends nothing of its own through it (F-002).
+  bool get _radioIsTracker =>
+      _connectionViewModel.currentAutonomousEnabled == true;
+
   void _applyConfigAndMaybeStart() {
     unawaited(_applyConfigAndMaybeStartAsync());
   }
@@ -255,7 +267,7 @@ class TelemetrySendService extends ChangeNotifier {
 
     // --- iOS / other: Dart-side telemetry sender ---
 
-    if (!_isEnabledInSettings || !_bleService.isConnected) {
+    if (!_isEnabledInSettings || !_bleService.isConnected || _radioIsTracker) {
       _stopInternal();
       return;
     }
@@ -278,7 +290,7 @@ class TelemetrySendService extends ChangeNotifier {
   /// Configure the Android native foreground service telemetry sender.
   /// When telemetry is disabled or disconnected, tells the native side to stop.
   Future<void> _applyAndroidNativeTelemetryConfig() async {
-    if (!_isEnabledInSettings || !_bleService.isConnected) {
+    if (!_isEnabledInSettings || !_bleService.isConnected || _radioIsTracker) {
       try {
         await _nativeTelemetryChannel.invokeMethod('stopNativeTelemetry');
       } catch (e) {
@@ -520,6 +532,7 @@ class TelemetrySendService extends ChangeNotifier {
   }) async {
     if (!_isEnabledInSettings) return;
     if (!_bleService.isConnected) return;
+    if (_radioIsTracker) return;
 
     final now = DateTime.now();
     final sinceLast = now.difference(_lastSendTime);

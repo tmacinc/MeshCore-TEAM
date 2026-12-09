@@ -1470,14 +1470,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Utiliser le relais intelligent géré par l’application tant que le mode camp est actif';
 
   @override
-  String get autonomousModeDescription =>
-      'Configure le suivi autonome du firmware. Utilise les valeurs des réglages de suivi de position.';
-
-  @override
-  String get autonomousModeSettingsHint =>
-      'Pour modifier l\'intervalle, la distance ou le canal, allez dans Réglages de l\'app → Position → Suivi de position. Cet interrupteur n\'active pas le suivi de l\'app.';
-
-  @override
   String get noGpsFixWarning =>
       'Pas encore de position GPS. Aucune télémétrie ne sera envoyée tant que la radio n’aura pas acquis une position GPS valide.';
 
@@ -1493,20 +1485,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get selectACampPreset => 'Sélectionnez un préréglage camp';
 
   @override
-  String get autonomousRejectedNoGpsUnit =>
-      'Le firmware a refusé l’activation autonome (ERR 6). Cet appareil n’a pas de module GPS.';
-
-  @override
   String get autonomousVerifyFailed =>
       'Impossible de vérifier les réglages autonomes après l’écriture. Vérifiez la connexion et réessayez.';
 
   @override
   String get autonomousSettingsDidNotStick =>
       'Les réglages autonomes n’ont pas été conservés après l’écriture. Veuillez réessayer.';
-
-  @override
-  String get failedToApplySettingsAutonomousHint =>
-      'Impossible d’appliquer les réglages. Pour le mode autonome, vérifiez que le GPS du compagnon est activé avec une position valide.';
 
   @override
   String get failedToApplyRadioSettings =>
@@ -2238,4 +2222,57 @@ class AppLocalizationsFr extends AppLocalizations {
   String whatsNewVersion(String version) {
     return 'Version $version';
   }
+
+  @override
+  String get trackerButton => 'Traceur';
+
+  @override
+  String get trackerTitle => 'Mode traceur';
+
+  @override
+  String get trackerDescription =>
+      'La radio fonctionne seule comme traceur GPS et apparaît sur la carte de l\'équipe sous son propre nom. Tant que le mode traceur est activé, ce téléphone n\'envoie rien de son côté par cette radio.';
+
+  @override
+  String get trackerEnabled => 'Fonctionner comme traceur';
+
+  @override
+  String get trackerNoPrivateChannel =>
+      'Ajoutez d\'abord un canal privé à cette radio. Le traceur y envoie sa position.';
+
+  @override
+  String get trackerName => 'Nom du traceur';
+
+  @override
+  String trackerNameHint(String radioName) {
+    return 'Vide : vos coéquipiers voient le nom de la radio, $radioName';
+  }
+
+  @override
+  String get trackerNameTooLong =>
+      'Trop long : 24 octets au maximum (un emoji ou une lettre accentuée compte pour plusieurs)';
+
+  @override
+  String get trackerNameInvalid =>
+      'Supprimez les retours à la ligne et autres caractères de contrôle';
+
+  @override
+  String get trackerNameUnsupported =>
+      'Mettez à jour le firmware de cette radio pour donner au traceur son propre nom. D\'ici là, vos coéquipiers voient le nom de la radio.';
+
+  @override
+  String get trackerNoGpsUnit =>
+      'Cette radio n\'a pas de GPS, elle ne peut donc pas fonctionner comme traceur.';
+
+  @override
+  String get trackerNameRejected =>
+      'La radio a refusé le nom du traceur. Vérifiez-le et réessayez.';
+
+  @override
+  String get trackerSaveFailed =>
+      'Impossible d\'enregistrer les réglages du traceur. Vérifiez la connexion et réessayez.';
+
+  @override
+  String get trackerReadFailed =>
+      'Impossible de lire les réglages du traceur depuis la radio.';
 }

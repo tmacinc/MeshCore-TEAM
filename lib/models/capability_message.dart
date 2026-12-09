@@ -95,6 +95,11 @@ class CapabilityMessage {
   bool get autonomousEnabled => (flags & flagAutonomousEnabled) != 0;
   bool get smartForwardingActive => (flags & flagSmartForwardingActive) != 0;
 
+  /// Sent by an autonomous tracker for itself (custom firmware, F-002):
+  /// autonomous enabled and no app behind it. An app connected to a radio
+  /// with autonomous on also set that flag, but always with its app ID.
+  bool get isFromTracker => autonomousEnabled && version >= 2 && appId == null;
+
   // --- Parse / build ---
 
   static bool isCapabilityMessage(String text) => text.startsWith(prefix);

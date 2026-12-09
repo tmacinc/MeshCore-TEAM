@@ -1461,14 +1461,6 @@ class AppLocalizationsNl extends AppLocalizations {
       'Gebruik door de app beheerde slimme forwarding zolang campmodus actief is';
 
   @override
-  String get autonomousModeDescription =>
-      'Configureert autonome tracking in de firmware. Gebruikt de waarden uit de locatietracking-instellingen.';
-
-  @override
-  String get autonomousModeSettingsHint =>
-      'Wijzig interval, afstand of kanaal via App-instellingen → Locatie → Locatietracking. Deze schakelaar zet de tracking van de app niet aan.';
-
-  @override
   String get noGpsFixWarning =>
       'Nog geen GPS-fix. Er wordt geen telemetrie verzonden totdat de radio een geldige GPS-positie heeft.';
 
@@ -1484,20 +1476,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get selectACampPreset => 'Selecteer een camp-preset';
 
   @override
-  String get autonomousRejectedNoGpsUnit =>
-      'Firmware weigerde autonome modus (ERR 6). Dit apparaat heeft geen gps-module.';
-
-  @override
   String get autonomousVerifyFailed =>
       'Kon autonome instellingen na het schrijven niet verifiëren. Controleer de verbinding en probeer opnieuw.';
 
   @override
   String get autonomousSettingsDidNotStick =>
       'Autonome instellingen bleven na het schrijven niet behouden. Probeer het opnieuw.';
-
-  @override
-  String get failedToApplySettingsAutonomousHint =>
-      'Kon instellingen niet toepassen. Zorg bij autonome modus dat de companion-gps aan staat en een geldige fix heeft.';
 
   @override
   String get failedToApplyRadioSettings =>
@@ -2228,4 +2212,57 @@ class AppLocalizationsNl extends AppLocalizations {
   String whatsNewVersion(String version) {
     return 'Versie $version';
   }
+
+  @override
+  String get trackerButton => 'Tracker';
+
+  @override
+  String get trackerTitle => 'Trackermodus';
+
+  @override
+  String get trackerDescription =>
+      'De radio werkt zelfstandig als gps-tracker en verschijnt onder een eigen naam op de teamkaart. Zolang de trackermodus aan staat, verstuurt deze telefoon niets van zichzelf via deze radio.';
+
+  @override
+  String get trackerEnabled => 'Werken als tracker';
+
+  @override
+  String get trackerNoPrivateChannel =>
+      'Voeg eerst een privékanaal toe aan deze radio. De tracker verstuurt daarop zijn positie.';
+
+  @override
+  String get trackerName => 'Trackernaam';
+
+  @override
+  String trackerNameHint(String radioName) {
+    return 'Leeg: teamgenoten zien de radionaam, $radioName';
+  }
+
+  @override
+  String get trackerNameTooLong =>
+      'Te lang: maximaal 24 bytes (een emoji of letter met accent telt als meerdere)';
+
+  @override
+  String get trackerNameInvalid =>
+      'Verwijder regeleinden en andere stuurtekens';
+
+  @override
+  String get trackerNameUnsupported =>
+      'Werk de firmware van deze radio bij om de tracker een eigen naam te geven. Tot die tijd zien teamgenoten de radionaam.';
+
+  @override
+  String get trackerNoGpsUnit =>
+      'Deze radio heeft geen gps en kan dus niet als tracker werken.';
+
+  @override
+  String get trackerNameRejected =>
+      'De radio heeft de trackernaam geweigerd. Controleer hem en probeer het opnieuw.';
+
+  @override
+  String get trackerSaveFailed =>
+      'Kan de trackerinstellingen niet opslaan. Controleer de verbinding en probeer het opnieuw.';
+
+  @override
+  String get trackerReadFailed =>
+      'Kan de trackerinstellingen niet van de radio lezen.';
 }

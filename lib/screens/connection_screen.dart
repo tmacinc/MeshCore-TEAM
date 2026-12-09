@@ -13,12 +13,14 @@ import 'package:meshcore_team/ble/mesh_ble_device.dart';
 import 'package:meshcore_team/models/sync_status.dart';
 import 'package:meshcore_team/models/app_settings.dart';
 import 'package:meshcore_team/database/database.dart';
+import 'package:meshcore_team/services/peer_directory.dart';
 import 'package:meshcore_team/services/settings_service.dart';
 import 'package:meshcore_team/theme/night_theme.dart';
 import 'package:meshcore_team/widgets/app_bar_subtitle.dart';
 import 'package:meshcore_team/widgets/add_channel_to_radio.dart';
 import 'package:meshcore_team/widgets/night_clock.dart';
 import 'package:meshcore_team/widgets/themed_dropdown.dart';
+import 'package:meshcore_team/widgets/tracker_sheet.dart';
 import 'package:meshcore_team/viewmodels/connection_viewmodel.dart';
 import 'package:meshcore_team/repositories/channel_repository.dart';
 import 'package:meshcore_team/repositories/contact_repository.dart';
@@ -714,7 +716,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       stream: channelRepository.getAllChannels(),
       builder: (context, snapshot) {
         final allChannels = snapshot.data ?? const <ChannelData>[];
-        // Radio settings (e.g. autonomous mode) configure the radio itself,
+        // Tracker settings configure the radio itself,
         // so only channels it actually holds — not team channels kept on the
         // phone for a radio that doesn't have them.
         final privateChannels = allChannels
@@ -725,7 +727,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.all(12.0),
-              child: _buildConnectedDeviceTile(bleManager, connectionVM),
+              child: _buildConnectedDeviceTile(
+                  bleManager, connectionVM, privateChannels),
             ),
             const Divider(height: 1),
             Padding(
@@ -757,10 +760,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                     leading: Icons.settings,
                     onTap: connectionVM.deviceCapabilities == null
                         ? null
-                        : () => _showRadioSettingsDialog(
-                              connectionVM,
-                              privateChannels,
-                            ),
+                        : () => _showRadioSettingsDialog(connectionVM),
                   ),
                   if (kDebugMode || isBetaBuild) ...[
                     const SizedBox(height: 8),
@@ -1024,14 +1024,72 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     );
   }
 
-  Future<void> _showRadioSettingsDialog(ConnectionViewModel connectionVM,
+  /// The radio's own tracker settings (F-002), read from it first.
+  Future<void> _showTrackerSheet(ConnectionViewModel connectionVM,
       List<ChannelData> privateChannels) async {
+    final l10n = AppLocalizations.of(context)!;
+    final settingsService = context.read<SettingsService>();
+    final peers = context.read<PeerDirectory>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final current = await connectionVM.getAutonomousSettings();
+    if (!mounted) return;
+    if (current == null) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.trackerReadFailed)));
+      return;
+    }
+
+    // Firmware identifies channels by sha256(psk)[0], not the app's DB hash.
+    int firmwareHash(ChannelData c) => sha256.convert(c.sharedKey).bytes[0];
+    final trackingDbHash =
+        _tryParseChannelHash(settingsService.settings.telemetryChannelHash);
+    final tracking =
+        privateChannels.where((c) => c.hash == trackingDbHash).firstOrNull;
+
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => TrackerSheet(
+        radioName: connectionVM.deviceName,
+        current: current,
+        channels: [
+          for (final c in privateChannels)
+            TrackerChannelOption(name: c.name, hashByte: firmwareHash(c)),
+        ],
+        preferredChannelHashByte:
+            tracking == null ? null : firmwareHash(tracking),
+        hasGpsFix: connectionVM.hasCompanionGpsFix,
+        onSave: (s) async {
+          final ok = await connectionVM.setAutonomousSettings(
+            enabled: s.enabled,
+            channelHash: s.channelHashByte,
+            intervalSec: s.intervalSec,
+            minDistanceMeters: s.minDistanceMeters,
+            alias: s.alias,
+          );
+          if (!ok) {
+            return trackerSaveError(
+                errorCode: connectionVM.lastAutonomousSettingsErrorCode,
+                enabling: s.enabled);
+          }
+          // Switched off: it is this phone's radio again, not a teammate.
+          final key = connectionVM.deviceCapabilities?.publicKey;
+          if (!s.enabled && key != null) {
+            await peers.removeTrackerForRadio(key);
+          }
+          return null;
+        },
+      ),
+    );
+  }
+
+  Future<void> _showRadioSettingsDialog(
+      ConnectionViewModel connectionVM) async {
     final caps = connectionVM.deviceCapabilities;
     if (caps == null) return;
     final settingsService = context.read<SettingsService>();
 
     final supportsForwarding = caps.supportsForwarding && caps.isCustomFirmware;
-    final supportsAutonomous = caps.supportsAutonomous && caps.isCustomFirmware;
 
     final maxPower = caps.maxTxPower;
 
@@ -1046,13 +1104,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     if (!supportsForwarding) {
       smartForwardingEnabled = false;
     }
-
-    bool autonomousEnabled = false;
-    if (supportsAutonomous) {
-      final current = await connectionVM.getAutonomousSettings();
-      autonomousEnabled = current?.enabled ?? false;
-    }
-    final initialAutonomousEnabled = autonomousEnabled;
 
     String selectedPreset =
         campModeEnabled ? campPresets.first.name : presets.first.name;
@@ -1192,51 +1243,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                                       });
                                     },
                             ),
-                          if (supportsAutonomous) ...[
-                            const SizedBox(height: 8),
-                            SwitchListTile.adaptive(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(l10n.autonomousMode),
-                              subtitle: Text(l10n.autonomousModeDescription),
-                              value: autonomousEnabled,
-                              onChanged: isApplying
-                                  ? null
-                                  : (value) {
-                                      setState(() {
-                                        autonomousEnabled = value;
-                                      });
-                                    },
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  l10n.autonomousModeSettingsHint,
-                                  style: const TextStyle(color: Colors.grey),
-                                ),
-                              ),
-                            ),
-                            if (autonomousEnabled &&
-                                !connectionVM.hasCompanionGpsFix)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.warning_amber_rounded,
-                                        size: 16, color: Colors.orange),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        l10n.noGpsFixWarning,
-                                        style: const TextStyle(
-                                            color: Colors.orange),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
                           if (campModeEnabled) const SizedBox(height: 8),
                           const SizedBox(height: 8),
                           ThemedDropdown<String>(
@@ -1435,19 +1441,13 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                                 campModeEnabled != previousCampModeEnabled ||
                                 enableClientRepeat !=
                                     previousEnableClientRepeat;
-                            final shouldPushAutonomousToFirmware =
-                                supportsAutonomous &&
-                                    (autonomousEnabled !=
-                                            initialAutonomousEnabled ||
-                                        autonomousEnabled);
 
                             await settingsService.setSmartForwardingEnabled(
                                 smartForwardingEnabled);
                             await settingsService
                                 .setCampModeEnabled(campModeEnabled);
 
-                            if (!shouldPushRadioToFirmware &&
-                                !shouldPushAutonomousToFirmware) {
+                            if (!shouldPushRadioToFirmware) {
                               if (!context.mounted) return;
                               Navigator.of(context).pop();
                               return;
@@ -1471,79 +1471,14 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                               );
                             }
 
-                            if (ok && shouldPushAutonomousToFirmware) {
-                              final s = settingsService.settings;
-                              final parsedChannelHash =
-                                  _tryParseChannelHash(s.telemetryChannelHash);
-                              final fallbackHash = privateChannels.isNotEmpty
-                                  ? privateChannels.first.hash
-                                  : 0;
-                              final targetDbHash =
-                                  parsedChannelHash ?? fallbackHash;
-
-                              // Firmware identifies channels by sha256(psk)[0].
-                              // The app's DB hash is a polynomial rolling hash —
-                              // its low byte does NOT match the firmware hash byte.
-                              // Look up the channel PSK and compute the correct byte.
-                              ChannelData? channelForAuto;
-                              for (final c in privateChannels) {
-                                if (c.hash == targetDbHash) {
-                                  channelForAuto = c;
-                                  break;
-                                }
-                              }
-                              channelForAuto ??= privateChannels.isNotEmpty
-                                  ? privateChannels.first
-                                  : null;
-                              final channelHashByte = channelForAuto != null
-                                  ? sha256
-                                      .convert(channelForAuto.sharedKey)
-                                      .bytes[0]
-                                  : targetDbHash & 0xFF;
-
-                              final autonomousOk =
-                                  await connectionVM.setAutonomousSettings(
-                                enabled: autonomousEnabled,
-                                channelHash: channelHashByte,
-                                intervalSec:
-                                    s.telemetryIntervalSeconds.clamp(10, 3600),
-                                minDistanceMeters:
-                                    s.telemetryMinDistanceMeters.clamp(0, 5000),
-                              );
-
-                              if (!autonomousOk) {
-                                ok = false;
-                              }
-                            }
-
                             if (!context.mounted) return;
                             if (ok) {
                               Navigator.of(context).pop();
                             } else {
-                              final autonomousErrorCode =
-                                  connectionVM.lastAutonomousSettingsErrorCode;
-
-                              String errorMessage;
-                              if (supportsAutonomous &&
-                                  autonomousErrorCode == 6) {
-                                errorMessage =
-                                    l10n.autonomousRejectedNoGpsUnit;
-                              } else if (supportsAutonomous &&
-                                  autonomousErrorCode == -2) {
-                                errorMessage = l10n.autonomousVerifyFailed;
-                              } else if (supportsAutonomous &&
-                                  autonomousErrorCode == -3) {
-                                errorMessage =
-                                    l10n.autonomousSettingsDidNotStick;
-                              } else {
-                                errorMessage = supportsAutonomous
-                                    ? l10n.failedToApplySettingsAutonomousHint
-                                    : l10n.failedToApplyRadioSettings;
-                              }
-
                               setState(() {
                                 isApplying = false;
-                                applyErrorMessage = errorMessage;
+                                applyErrorMessage =
+                                    l10n.failedToApplyRadioSettings;
                               });
                               if (dialogScrollController.hasClients) {
                                 unawaited(dialogScrollController.animateTo(
@@ -1640,8 +1575,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     ];
   }
 
-  Widget _buildConnectedDeviceTile(
-      BleConnectionManager bleManager, ConnectionViewModel connectionVM) {
+  Widget _buildConnectedDeviceTile(BleConnectionManager bleManager,
+      ConnectionViewModel connectionVM, List<ChannelData> privateChannels) {
     final l10n = AppLocalizations.of(context)!;
     final address = bleManager.deviceAddress ?? '';
     final caps = connectionVM.deviceCapabilities;
@@ -1719,6 +1654,28 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
             const SizedBox(width: 8),
             Column(
               children: [
+                if (caps != null &&
+                    caps.isCustomFirmware &&
+                    caps.supportsAutonomous)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () =>
+                        _showTrackerSheet(connectionVM, privateChannels),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      child: Column(
+                        children: [
+                          const Icon(Icons.gps_fixed),
+                          const SizedBox(height: 2),
+                          Text(
+                            l10n.trackerButton,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 Tooltip(
                   message: l10n.sendAdvert,
                   child: InkWell(

@@ -186,12 +186,14 @@ class ConnectionViewModel extends ChangeNotifier {
     }
   }
 
-  /// Persist autonomous settings to firmware (CMD_SET_AUTONOMOUS_SETTINGS = 76)
+  /// Persist autonomous settings to firmware (CMD_SET_AUTONOMOUS_SETTINGS = 76).
+  /// [alias] is the tracker name; null leaves the radio's stored one as it is.
   Future<bool> setAutonomousSettings({
     required bool enabled,
     required int channelHash,
     required int intervalSec,
     required int minDistanceMeters,
+    String? alias,
   }) async {
     if (!isConnected) return false;
 
@@ -203,6 +205,7 @@ class ConnectionViewModel extends ChangeNotifier {
         channelHash: channelHash,
         intervalSec: intervalSec,
         minDistanceMeters: minDistanceMeters,
+        alias: alias,
       );
 
       final result = await _sendCommandAwaitOkOrErr(cmd);
@@ -231,12 +234,13 @@ class ConnectionViewModel extends ChangeNotifier {
       final verified = applied.enabled == expectedEnabled &&
           applied.channelHash == expectedChannelHash &&
           applied.intervalSec == expectedInterval &&
-          applied.minDistanceMeters == expectedMinDistance;
+          applied.minDistanceMeters == expectedMinDistance &&
+          (alias == null || applied.alias == alias);
 
       if (!verified) {
         _lastAutonomousSettingsErrorCode = -3;
         debugPrint(
-            '[ConnectionVM] ⚠️ setAutonomousSettings verification mismatch (expected: enabled=$expectedEnabled, channelHash=$expectedChannelHash, interval=$expectedInterval, minDistance=$expectedMinDistance; actual: enabled=${applied.enabled}, channelHash=${applied.channelHash}, interval=${applied.intervalSec}, minDistance=${applied.minDistanceMeters})');
+            '[ConnectionVM] ⚠️ setAutonomousSettings verification mismatch (expected: enabled=$expectedEnabled, channelHash=$expectedChannelHash, interval=$expectedInterval, minDistance=$expectedMinDistance, alias=$alias; actual: enabled=${applied.enabled}, channelHash=${applied.channelHash}, interval=${applied.intervalSec}, minDistance=${applied.minDistanceMeters}, alias=${applied.alias})');
       }
 
       if (verified) {

@@ -219,17 +219,23 @@ class AllowedRepeatFreqResponse extends BleResponse {
 
 /// Autonomous settings response (respAutonomousSettings = 27)
 /// Format: [0x1B][enabled][channel_hash][interval_sec u16 LE][min_distance_m u16 LE]
+/// then, from firmware with tracker names, the name as UTF-8 and a 0x00.
 class AutonomousSettingsResponse extends BleResponse {
   final bool enabled;
   final int channelHash;
   final int intervalSec;
   final int minDistanceMeters;
 
+  /// The tracker name ('' = the radio name), or null from firmware that
+  /// can't store one.
+  final String? alias;
+
   AutonomousSettingsResponse({
     required this.enabled,
     required this.channelHash,
     required this.intervalSec,
     required this.minDistanceMeters,
+    this.alias,
   }) : super(BleConstants.respAutonomousSettings);
 }
 
@@ -619,11 +625,20 @@ class BleResponseParser {
     final intervalSec = reader.readUInt16LE();
     final minDistanceMeters = reader.readUInt16LE();
 
+    String? alias;
+    if (reader.hasRemaining) {
+      final rest = reader.readRemainingBytes();
+      final end = rest.indexOf(0);
+      alias = utf8.decode(end < 0 ? rest : rest.sublist(0, end),
+          allowMalformed: true);
+    }
+
     return AutonomousSettingsResponse(
       enabled: enabled,
       channelHash: channelHash,
       intervalSec: intervalSec,
       minDistanceMeters: minDistanceMeters,
+      alias: alias,
     );
   }
 

@@ -8,7 +8,7 @@ The app works with stock MeshCore firmware for basic messaging, contacts, channe
 
 - **Smart forwarding** — app-managed multi-hop routing (forwarding policy engine)
 - **Autonomous mode** — firmware-side GPS tracking without a phone connection
-- **Full radio settings UI** — smart forwarding toggle, autonomous mode toggle
+- **Full radio settings UI** — smart forwarding toggle, and a Tracker sheet for autonomous mode
 
 📖 **[User guide](https://tmacinc.github.io/MeshCore-TEAM/)** · 🔒 **[Privacy policy](https://tmacinc.github.io/MeshCore-TEAM/privacy/)**
 
@@ -102,7 +102,7 @@ TEAM is designed to work with the [custom MeshCore firmware](https://github.com/
 |---|---|---|
 | Smart forwarding (policy engine) | Not available | Full V1 engine with automatic `maxHops` management |
 | Autonomous mode | Not available | Firmware-side GPS tracking without phone |
-| Radio settings UI | Basic frequency/power | Smart Forwarding toggle, Autonomous Mode toggle |
+| Radio settings UI | Basic frequency/power | Smart Forwarding toggle, Tracker sheet |
 
 The app detects custom firmware automatically via the `RESP_SELF_INFO` capability bitmask on connect. When stock firmware is detected, custom-only UI elements (forwarding toggles, autonomous mode) are hidden and the forwarding policy engine stays inactive. The connected device tile on the Connection screen shows the firmware type and supported capabilities (`FW: Custom • FWD ✓ • AUTO ✓`).
 
@@ -144,21 +144,23 @@ When enabled, the firmware independently:
 
 - Acquires a GPS fix using the companion radio's GPS module
 - Periodically transmits location updates on the configured tracking channel
-- Respects the interval / minimum-distance thresholds configured in the app
+- Respects the interval / minimum-distance thresholds set for it in the Tracker sheet
+- Announces itself to the team as a member of its own, with its own `#CAP:` under its tracker name, and answers teammates who ask it to advertise, so they can add it without a phone ever connecting (firmware with tracker identity)
 
-### Enabling autonomous mode
+### Setting up a tracker
 
-1. Go to **App Settings → Location → Location Tracking** and configure your tracking channel, interval, and minimum distance.
-2. Open **Connection → Companion Settings → Radio Settings** and toggle **Autonomous Mode** on.
-3. The app writes your tracking parameters to the firmware. You'll see an orange "Autonomous mode active" indicator on the connected device tile.
+1. Connect to the radio and tap **Tracker** on the connected device tile (shown for custom firmware that reports `supportsAutonomous`).
+2. Turn on **Run as a tracker**, and pick the channel (a private channel on the radio; your tracking channel is preselected), the interval and the minimum distance.
+3. Optionally give it a **tracker name** (up to 24 bytes) that teammates see on the map. Left blank, they see the radio name. The radio name itself is not changed. Older firmware can't store a tracker name; the sheet says so.
+4. Save. The settings are written to the radio and read back. You'll see an orange "Autonomous Mode" indicator on the connected device tile.
+
+While tracker mode is on, the phone sends nothing of its own through that radio: no `#CAP:` and no position. The tracker is its own teammate on everyone's map, including the phone that set it up. Turning tracker mode off in the same sheet makes it your own radio again.
 
 Requirements:
 
 - Custom firmware that reports `supportsAutonomous`
-- A companion radio with a GPS module — the firmware will reject the enable command (ERR 6) if no GPS hardware is present
+- A companion radio with a GPS module — the sheet says so if the radio refuses because it has no GPS
 - A valid GPS fix before telemetry will begin transmitting
-
-Autonomous mode and app-side location tracking are independent — you can run both, or use autonomous mode alone for "deploy and walk away" scenarios.
 
 ## Quickstart (dev)
 
@@ -286,7 +288,7 @@ Planned features and improvements (see also the [issues tracker](../../issues)):
 - **Disconnects when screen turns off (Android)**: accept the battery optimization exemption prompt; keep the app allowed to run in the background.
 - **Map shows no contacts**: enable Location Tracking (telemetry) in **App Settings → Location**. Contacts must have sent telemetry within the last 12 hours to appear.
 - **Can't DM a device**: repeaters are intentionally blocked from direct messages.
-- **Autonomous mode won't enable**: the companion radio must have a GPS module. If the firmware returns ERR 6, the hardware doesn't support GPS.
+- **Tracker mode won't enable**: the companion radio must have a GPS module. The Tracker sheet says "This radio has no GPS" when the radio refuses.
 - **Forwarding not activating**: ensure you're on custom firmware, telemetry is enabled, and (if in camp mode) Smart Forwarding is toggled on.
 
 ## License

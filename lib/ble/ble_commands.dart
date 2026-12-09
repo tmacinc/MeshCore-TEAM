@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'dart:convert';
 import 'package:meshcore_team/ble/ble_constants.dart';
 import 'package:meshcore_team/ble/ble_protocol.dart';
+import 'package:meshcore_team/models/tracker_alias.dart';
 
 /// BLE Command Builders
 /// Serializes commands to send to MeshCore companion device
@@ -424,12 +425,18 @@ class BleCommands {
 
   /// Build SET_AUTONOMOUS_SETTINGS command
   /// Format: [cmd][enabled][channel_hash][interval_sec u16 LE][min_distance_m u16 LE]
+  /// then, when [alias] is given, the tracker name as UTF-8 and a 0x00 (an
+  /// empty one blanks it). Without [alias] the radio keeps its stored name.
   static Uint8List buildSetAutonomousSettings({
     required bool enabled,
     required int channelHash,
     required int intervalSec,
     required int minDistanceMeters,
+    String? alias,
   }) {
+    if (alias != null && trackerAliasProblem(alias) != null) {
+      throw ArgumentError('alias: ${trackerAliasProblem(alias)!.name}');
+    }
     if (channelHash < 0 || channelHash > 255) {
       throw ArgumentError('channelHash must be 0..255');
     }
@@ -446,6 +453,10 @@ class BleCommands {
     writer.writeByte(channelHash);
     writer.writeUInt16LE(intervalSec);
     writer.writeUInt16LE(minDistanceMeters);
+    if (alias != null) {
+      writer.writeBytes(Uint8List.fromList(utf8.encode(alias)));
+      writer.writeByte(0);
+    }
     return writer.toBytes();
   }
 

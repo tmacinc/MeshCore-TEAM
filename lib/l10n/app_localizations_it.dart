@@ -1465,14 +1465,6 @@ class AppLocalizationsIt extends AppLocalizations {
       'Usa l’inoltro intelligente gestito dall’app mentre la modalità camp è attiva';
 
   @override
-  String get autonomousModeDescription =>
-      'Configura il tracciamento autonomo del firmware. Usa i valori delle impostazioni di tracciamento posizione.';
-
-  @override
-  String get autonomousModeSettingsHint =>
-      'Per cambiare intervallo, distanza o canale, vai su Impostazioni app → Posizione → Tracciamento posizione. Questo interruttore non attiva il tracciamento dell\'app.';
-
-  @override
   String get noGpsFixWarning =>
       'Nessun fix GPS. La telemetria non verrà inviata finché la radio non acquisisce una posizione GPS valida.';
 
@@ -1488,20 +1480,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get selectACampPreset => 'Seleziona un preset camp';
 
   @override
-  String get autonomousRejectedNoGpsUnit =>
-      'Il firmware ha rifiutato l’attivazione autonoma (ERR 6). Questo dispositivo non ha un modulo GPS.';
-
-  @override
   String get autonomousVerifyFailed =>
       'Impossibile verificare le impostazioni autonome dopo la scrittura. Controlla la connessione e riprova.';
 
   @override
   String get autonomousSettingsDidNotStick =>
       'Le impostazioni autonome non sono state mantenute dopo la scrittura. Riprova.';
-
-  @override
-  String get failedToApplySettingsAutonomousHint =>
-      'Impossibile applicare le impostazioni. Se attivi la modalità autonoma, assicurati che il GPS del companion sia attivo e con un fix valido.';
 
   @override
   String get failedToApplyRadioSettings =>
@@ -2230,4 +2214,57 @@ class AppLocalizationsIt extends AppLocalizations {
   String whatsNewVersion(String version) {
     return 'Versione $version';
   }
+
+  @override
+  String get trackerButton => 'Tracker';
+
+  @override
+  String get trackerTitle => 'Modalità tracker';
+
+  @override
+  String get trackerDescription =>
+      'La radio funziona da sola come tracker GPS e compare sulla mappa del team con il proprio nome. Finché la modalità tracker è attiva, questo telefono non invia nulla di suo tramite questa radio.';
+
+  @override
+  String get trackerEnabled => 'Funziona come tracker';
+
+  @override
+  String get trackerNoPrivateChannel =>
+      'Aggiungi prima un canale privato a questa radio. Il tracker invia la sua posizione su quel canale.';
+
+  @override
+  String get trackerName => 'Nome del tracker';
+
+  @override
+  String trackerNameHint(String radioName) {
+    return 'Vuoto: i compagni vedono il nome della radio, $radioName';
+  }
+
+  @override
+  String get trackerNameTooLong =>
+      'Troppo lungo: al massimo 24 byte (un\'emoji o una lettera accentata conta come più byte)';
+
+  @override
+  String get trackerNameInvalid =>
+      'Rimuovi gli a capo e gli altri caratteri di controllo';
+
+  @override
+  String get trackerNameUnsupported =>
+      'Aggiorna il firmware di questa radio per dare al tracker un nome proprio. Fino ad allora i compagni vedono il nome della radio.';
+
+  @override
+  String get trackerNoGpsUnit =>
+      'Questa radio non ha il GPS, quindi non può funzionare come tracker.';
+
+  @override
+  String get trackerNameRejected =>
+      'La radio ha rifiutato il nome del tracker. Controllalo e riprova.';
+
+  @override
+  String get trackerSaveFailed =>
+      'Impossibile salvare le impostazioni del tracker. Controlla la connessione e riprova.';
+
+  @override
+  String get trackerReadFailed =>
+      'Impossibile leggere le impostazioni del tracker dalla radio.';
 }

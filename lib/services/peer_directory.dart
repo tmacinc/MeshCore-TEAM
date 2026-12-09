@@ -210,6 +210,13 @@ class PeerDirectory extends ChangeNotifier {
         !_anotherAppHoldsName(radioName);
   }
 
+  /// True for an autonomous tracker: its last `#CAP:` came from the radio
+  /// itself (flag 0x08, no app ID). It is a teammate of its own, never a
+  /// person's radio and never ours.
+  static bool isTracker(PeerData p) =>
+      p.appIdentityId == null &&
+      ((p.capFlags ?? 0) & CapabilityMessage.flagAutonomousEnabled) != 0;
+
   /// True when [appId] from a `#CAP:` is this install's own.
   bool isOwnAppId(String? appId) =>
       appId != null && _ownAppId != null && appId.toLowerCase() == _ownAppId;
@@ -338,6 +345,14 @@ class PeerDirectory extends ChangeNotifier {
       var keyMismatch = false;
       final capPrefix = cap.radioKeyPrefix;
 
+      if (cap.isFromTracker && target.appIdentityId != null) {
+        // The radio now speaks for itself as a tracker. Whoever carried it
+        // stays a person, with their name and history, without it.
+        debugPrint('[Peers] 📍 "${target.radioName}" is now a tracker; '
+            '${displayName(target)} keeps their identity without it');
+        target = await _takeRadio(from: target, to: await _newTracker(target));
+      }
+
       if (cap.appId != null) {
         final claim = await _claimForApp(target, cap.appId!, capPrefix);
         target = claim.peer;
@@ -348,7 +363,8 @@ class PeerDirectory extends ChangeNotifier {
       if (capPrefix != null) {
         final byPrefix = byRadioKeyPrefix(capPrefix);
         if (byPrefix != null && byPrefix.id != target.id) {
-          if (_differentApps(byPrefix, target)) {
+          if (_differentApps(byPrefix, target) ||
+              (cap.isFromTracker && byPrefix.appIdentityId != null)) {
             // The radio changed hands; its previous user is still a person.
             target = await _takeRadio(from: byPrefix, to: target);
           } else {
@@ -446,6 +462,27 @@ class PeerDirectory extends ChangeNotifier {
       return _merge(keep: owner, drop: sender);
     }
     return _takeRadio(from: sender, to: owner);
+  }
+
+  /// An empty peer for the tracker that was heard as [heardAs].
+  Future<PeerData> _newTracker(PeerData heardAs) => _insert(PeersCompanion.insert(
+        radioName: Value(heardAs.radioName),
+        isTeamMember: Value(heardAs.isTeamMember),
+        lastTeamChannelHash: Value(heardAs.lastTeamChannelHash),
+        firstSeen: heardAs.lastSeen,
+        lastSeen: heardAs.lastSeen,
+      ));
+
+  /// Forgets the tracker on the radio with [radioKey], after this phone
+  /// turned its autonomous mode off: it is this phone's radio again.
+  Future<void> removeTrackerForRadio(List<int> radioKey) {
+    return _serialized(() async {
+      final peer = byRadioKey(radioKey) ?? byRadioKeyPrefix(_hex(radioKey.take(6)));
+      if (peer == null || !isTracker(peer)) return;
+      debugPrint('[Peers] 📍 Tracker "${peer.radioName}" switched off; '
+          'removed (peer ${peer.id})');
+      await _delete(peer);
+    });
   }
 
   /// Moves [from]'s radio (key, prefix and name) to [to]. [from] stays as a
@@ -574,6 +611,10 @@ class PeerDirectory extends ChangeNotifier {
         final ownName =
             p.radioName != null && _ownRadioNames.contains(p.radioName);
         final theirApp = _isForeignApp(p);
+
+        // A tracker is its own teammate, even one this phone set up and is
+        // connected to now. Switching it off in the Tracker sheet removes it.
+        if (isTracker(p)) continue;
 
         if (_ownAppId != null && p.appIdentityId == _ownAppId) {
           debugPrint('[Peers] 👤 Removing a record of ourselves '

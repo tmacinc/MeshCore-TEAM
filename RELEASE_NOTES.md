@@ -22,6 +22,13 @@
 - Discovery now also asks a specific member to identify themselves, which fixes finding people who already have you, one-way links, and members who changed radio.
 - Fixed: contact discovery silently failed on radios set not to add contacts automatically.
 
+## Autonomous trackers
+- A radio running as an autonomous tracker is now set up from its own **Tracker** sheet, opened from the connected radio's tile on the Connection screen: on/off, the channel it reports on, how often, the minimum distance, and a **tracker name** for the map. These are stored on the radio and no longer copied from your phone's tracking settings. The toggle in Radio Settings is gone.
+- A tracker is a teammate of its own on everyone's map, including the phone that set it up, under its tracker name (or its radio name if none is set). It no longer takes on the name of the person who configured it, and that person keeps their own name.
+- While a radio is in tracker mode, your phone sends nothing of its own through it. Turning tracker mode off makes it your own radio again.
+- Teammates no longer keep asking a tracker who it is.
+- Tracker names and trackers announcing themselves need the matching custom firmware; with older firmware the sheet works without a name.
+
 ## Map
 - New **Show Repeaters** layer in the map settings (gear) menu shows the repeaters your radio knows about, wherever they've advertised a position. A green border means your radio hears it directly.
 - Tap a repeater to see its details, navigate to it, or hide it from the map. Hidden repeaters can be shown again from their options on the Contacts tab.

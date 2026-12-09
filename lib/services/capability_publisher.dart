@@ -304,6 +304,8 @@ class CapabilityPublisher {
       _respondTimer = null;
       _lastRespondedAt = DateTime.now();
       if (!_connectionViewModel.isConnected) return;
+      // A tracker radio answers for itself (F-002).
+      if (_connectionViewModel.currentAutonomousEnabled == true) return;
       await _bleService.sendSelfAdvert();
       await _publish(trigger: 'request', force: true);
     });
@@ -315,6 +317,14 @@ class CapabilityPublisher {
     if (!_connectionViewModel.isConnected) {
       debugPrint(
           '[CapabilityPublisher] ⏭️ Skip publish ($trigger): not connected');
+      return;
+    }
+
+    // A tracker radio announces itself with its own #CAP: (F-002). Ours would
+    // tie this phone's person to it.
+    if (_connectionViewModel.currentAutonomousEnabled == true) {
+      debugPrint(
+          '[CapabilityPublisher] ⏭️ Skip publish ($trigger): the radio is a tracker');
       return;
     }
 

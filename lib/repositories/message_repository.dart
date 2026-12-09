@@ -1409,8 +1409,9 @@ class MessageRepository {
       receivedChannelIdx: receivedChannelIdx,
       logTag: 'Capability',
       // An app id that isn't ours settles who is on that radio, even when the
-      // radio is one we used to carry: they have it now.
-      senderProvenForeign: msg.appId != null,
+      // radio is one we used to carry: they have it now. So does a tracker
+      // speaking for itself, even one this phone set up (F-002).
+      senderProvenForeign: msg.appId != null || msg.isFromTracker,
     );
     if (sender == null) return;
 
@@ -1495,7 +1496,9 @@ class MessageRepository {
       );
     } else if (resolution.isOnRadio) {
       _discovery.remove(senderName)?.timer?.cancel();
+      // A tracker has no app behind it to name: don't keep asking (D-048).
       if (resolution.peer.appIdentityId == null &&
+          !PeerDirectory.isTracker(resolution.peer) &&
           _isTrackingChannel(channel)) {
         _requestIdentity(
             senderName: senderName, channel: channel, peer: resolution.peer);
@@ -2256,7 +2259,9 @@ class MessageRepository {
       Duration(milliseconds: _random.nextInt(_discoveryJitter.inMilliseconds)),
       () async {
         // Their CAP may have landed during the delay.
-        if (_peers.byId(peer.id)?.appIdentityId != null) return;
+        final latest = _peers.byId(peer.id);
+        if (latest?.appIdentityId != null) return;
+        if (latest != null && PeerDirectory.isTracker(latest)) return;
         final key = peer.radioPublicKey;
         final request = CapabilityRequest(
           targetRadioName: senderName,
