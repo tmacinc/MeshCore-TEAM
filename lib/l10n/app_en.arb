@@ -62,7 +62,6 @@
   "scanningForDevices": "Scanning for MeshCore devices...",
   "deviceName": "Device Name",
   "enterDeviceName": "Enter device name",
-  "setIdentity": "Set Identity",
   "configName": "Config Name",
   "radioSettings": "Radio Settings",
   "frequencyMhz": "Frequency (MHz)",
@@ -1017,8 +1016,6 @@
     }
   },
   "identityNameExplanation": "This name is how you will be identified on the mesh network.",
-  "nameCannotBeEmpty": "Name cannot be empty",
-  "failedToApplyName": "Failed to apply name. Please try again.",
   "unknownContact": "Unknown Contact",
   "repeaterDirectMessagesDisabled": "This contact is a repeater. Direct messages are disabled.",
   "channelLinkPasswordWarning": "Anyone with this link can join this private channel. Treat it like a password.",

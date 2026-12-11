@@ -58,6 +58,7 @@ import 'utils/notification_payload.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'widgets/deep_link_listener.dart';
 import 'services/debug_log_service.dart';
+import 'debug/test_hooks.dart';
 
 // Global navigator key for deep linking
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -357,6 +358,20 @@ Future<void> _runAppStartup() async {
       // triggers the iOS local-network prompt before the user has
       // granted permissions.  The permission gate calls
       // _startDeferredReconnect() once all permissions are granted.
+    }
+
+    // Test hooks for hardware-in-the-loop testing (F-006): debug builds only.
+    if (kDebugMode) {
+      final hooks = TestHooks(
+        connection: connectionViewModel,
+        ble: bleManager,
+        peers: peerDirectory,
+        forwarding: forwardingPolicyService,
+        messages: messageRepository,
+        settings: settingsService,
+        database: database,
+      );
+      registerTestHooks(enabled: true, dispatch: hooks.dispatch);
     }
 
     // Launch app

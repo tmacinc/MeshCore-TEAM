@@ -82,6 +82,12 @@ class ForwardingPolicyService extends ChangeNotifier {
   String? _lastPolicyError;
   String? get lastPolicyError => _lastPolicyError;
 
+  /// Test override (F-006, set from debug builds' test hooks only): while set,
+  /// these values are sent instead of the policy engine's decision, without
+  /// the rate limit or the group-size check.
+  ForwardingDecision? _debugOverride;
+  bool get hasDebugOverride => _debugOverride != null;
+
   /// The needsForwarding and maxPathObserved values the active strategy wants
   /// broadcast in the next outgoing #TEL packet.
   bool get currentNeedsForwarding => _v1Strategy.currentNeedsForwarding;
@@ -308,25 +314,61 @@ class ForwardingPolicyService extends ChangeNotifier {
     });
   }
 
+  /// Forces [maxHops] and [forwardList] onto the radio until
+  /// [clearDebugOverride] (F-006). Returns whether the radio accepted them.
+  Future<bool> setDebugOverride({
+    required int maxHops,
+    List<Uint8List> forwardList = const [],
+  }) async {
+    _debugOverride = ForwardingDecision(
+      maxHops: maxHops,
+      prefixes: forwardList,
+      strategyMode: 'debug-override',
+      reason: 'test override',
+    );
+    _lastPolicySignature = '';
+    await _applyPolicyIfNeeded(trigger: 'debug-override');
+    return _canPushOverride &&
+        _lastPolicyError == null &&
+        _lastAppliedMaxHops == maxHops &&
+        _lastAppliedStrategy == 'debug-override';
+  }
+
+  /// Ends the override and lets the policy engine push its own decision now.
+  Future<void> clearDebugOverride() async {
+    _debugOverride = null;
+    _lastPolicySignature = '';
+    _lastPolicyPushAt = DateTime.fromMillisecondsSinceEpoch(0);
+    await _applyPolicyIfNeeded(trigger: 'debug-override-cleared');
+  }
+
+  /// A test override only needs a connected radio that can forward; unlike the
+  /// engine, it doesn't depend on location tracking or camp-mode settings.
+  bool get _canPushOverride =>
+      _connectionViewModel.isConnected && _firmwareSupportsForwarding;
+
   Future<void> _applyPolicyIfNeeded({required String trigger}) async {
-    if (!_shouldRun) return;
+    final override = _debugOverride;
+    if (override == null ? !_shouldRun : !_canPushOverride) return;
 
     final now = DateTime.now();
-    final sinceLastPush = now.difference(_lastPolicyPushAt);
-    if (sinceLastPush < _minPushInterval && trigger != 'periodic') {
-      return;
+    if (override == null) {
+      final sinceLastPush = now.difference(_lastPolicyPushAt);
+      if (sinceLastPush < _minPushInterval && trigger != 'periodic') {
+        return;
+      }
+
+      // Forwarding requires more than 2 group members to be useful.
+      if (insufficientGroupMembers) {
+        final keys = _mapVisibleKeys;
+        debugPrint('[ForwardingPolicy] ⏸️ Skipping: group too small'
+            ' (${keys?.length ?? 0} visible contacts,'
+            ' need $_minGroupMembersForForwarding)');
+        return;
+      }
     }
 
-    // Forwarding requires more than 2 group members to be useful.
-    if (insufficientGroupMembers) {
-      final keys = _mapVisibleKeys;
-      debugPrint('[ForwardingPolicy] ⏸️ Skipping: group too small'
-          ' (${keys?.length ?? 0} visible contacts,'
-          ' need $_minGroupMembersForForwarding)');
-      return;
-    }
-
-    final decision = _computeDecision();
+    final decision = override ?? _computeDecision();
     final signature = _buildSignature(decision);
 
     if (signature == _lastPolicySignature && trigger != 'periodic') {

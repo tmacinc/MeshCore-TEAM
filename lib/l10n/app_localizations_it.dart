@@ -195,9 +195,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get enterDeviceName => 'Inserisci il nome del dispositivo';
 
   @override
-  String get setIdentity => 'Imposta identità';
-
-  @override
   String get configName => 'Nome configurazione';
 
   @override
@@ -1549,12 +1546,6 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get identityNameExplanation =>
       'Questo nome ti identificherà sulla rete mesh.';
-
-  @override
-  String get nameCannotBeEmpty => 'Il nome non può essere vuoto';
-
-  @override
-  String get failedToApplyName => 'Impossibile applicare il nome. Riprova.';
 
   @override
   String get unknownContact => 'Contatto sconosciuto';

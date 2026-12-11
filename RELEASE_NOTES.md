@@ -8,6 +8,7 @@
 - You can now set **your name**: an in-app name only members of your team channel can see, so your radio name can stay anonymous on the mesh. You're asked for one when the app first starts; skipping it keeps today's behaviour of showing your radio name.
 - Team members appear under the name they chose on the map, in contacts, in chat and in notifications, with their radio name kept underneath. Replies and @mentions still use radio names, so your chosen name never reaches a public channel.
 - Change it any time in **Settings → General**.
+- Connecting to a different radio no longer asks you to confirm or set its radio name. The app finishes loading the radio's data, then you can use it as usual. You can still rename the radio from the connection screen.
 
 ## Team channels
 - A **team channel** belongs to your phone rather than one radio: it survives changing radio, along with its chat history, and is offered back to the new radio when you use it.

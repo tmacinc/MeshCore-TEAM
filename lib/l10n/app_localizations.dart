@@ -480,12 +480,6 @@ abstract class AppLocalizations {
   /// **'Enter device name'**
   String get enterDeviceName;
 
-  /// No description provided for @setIdentity.
-  ///
-  /// In en, this message translates to:
-  /// **'Set Identity'**
-  String get setIdentity;
-
   /// No description provided for @configName.
   ///
   /// In en, this message translates to:
@@ -2705,18 +2699,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This name is how you will be identified on the mesh network.'**
   String get identityNameExplanation;
-
-  /// No description provided for @nameCannotBeEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'Name cannot be empty'**
-  String get nameCannotBeEmpty;
-
-  /// No description provided for @failedToApplyName.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to apply name. Please try again.'**
-  String get failedToApplyName;
 
   /// No description provided for @unknownContact.
   ///

@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:meshcore_team/models/app_settings.dart';
-import 'package:meshcore_team/models/sync_status.dart';
 import 'package:meshcore_team/theme/night_theme.dart';
 import 'package:meshcore_team/viewmodels/connection_viewmodel.dart';
 import 'package:meshcore_team/services/message_notification_service.dart';
@@ -35,8 +34,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
   int _contactsUnread = 0;
   StreamSubscription<List<ChannelWithUnread>>? _channelsSub;
   StreamSubscription<List<ContactWithUnread>>? _contactsSub;
-
-  bool _identityDialogShowing = false;
 
 
   static const MethodChannel _appLifecycleChannel =
@@ -111,26 +108,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    // Locked during the first sync with a different radio; ConnectionViewModel
+    // lifts it when that sync completes (F-003: no name prompt any more).
     final navLocked = context.select<ConnectionViewModel, bool>(
         (vm) => vm.identityConfirmationRequired);
-    final syncPhase = context.select<ConnectionViewModel, SyncPhase>(
-        (vm) => vm.syncStatus.phase);
     final isNighttime = context.watch<SettingsService>().settings.appTheme ==
         AppThemeMode.nighttime;
     if (_currentIndex >= _screens.length) _currentIndex = 0;
-    final shouldShowIdentityDialog =
-        navLocked && syncPhase == SyncPhase.complete;
-
-    if (shouldShowIdentityDialog && !_identityDialogShowing) {
-      _identityDialogShowing = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted) return;
-        final connectionVM = context.read<ConnectionViewModel>();
-        await _showIdentityDialog(context, connectionVM);
-        if (!mounted) return;
-        _identityDialogShowing = false;
-      });
-    }
 
     return WillPopScope(
       onWillPop: () async {
@@ -195,86 +179,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
           );
         }),
       ),
-    );
-  }
-
-  Future<void> _showIdentityDialog(
-    BuildContext context,
-    ConnectionViewModel connectionVM,
-  ) async {
-    final controller = TextEditingController(text: connectionVM.deviceName);
-
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        final l10n = AppLocalizations.of(context)!;
-        String? errorText;
-        bool isSaving = false;
-
-        return WillPopScope(
-          onWillPop: () async => false,
-          child: StatefulBuilder(
-            builder: (context, setState) {
-              return AlertDialog(
-                scrollable: true,
-                title: Text(l10n.setIdentity),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(l10n.radioNameExplanation),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: controller,
-                      maxLength: 31,
-                      enabled: !isSaving,
-                      decoration: InputDecoration(
-                        labelText: l10n.deviceName,
-                        errorText: errorText,
-                      ),
-                    ),
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: isSaving
-                        ? null
-                        : () async {
-                            final proposed = controller.text;
-                            final trimmed = proposed.trim();
-                            if (trimmed.isEmpty) {
-                              setState(() {
-                                errorText = l10n.nameCannotBeEmpty;
-                              });
-                              return;
-                            }
-
-                            setState(() {
-                              errorText = null;
-                              isSaving = true;
-                            });
-
-                            final ok = await connectionVM
-                                .confirmIdentityName(proposed);
-                            if (!context.mounted) return;
-
-                            if (ok) {
-                              Navigator.of(context).pop();
-                            } else {
-                              setState(() {
-                                errorText = l10n.failedToApplyName;
-                                isSaving = false;
-                              });
-                            }
-                          },
-                    child: Text(isSaving ? 'Saving...' : l10n.save),
-                  ),
-                ],
-              );
-            },
-          ),
-        );
-      },
     );
   }
 

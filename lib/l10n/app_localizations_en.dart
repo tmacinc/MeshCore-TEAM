@@ -195,9 +195,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enterDeviceName => 'Enter device name';
 
   @override
-  String get setIdentity => 'Set Identity';
-
-  @override
   String get configName => 'Config Name';
 
   @override
@@ -1536,12 +1533,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get identityNameExplanation =>
       'This name is how you will be identified on the mesh network.';
-
-  @override
-  String get nameCannotBeEmpty => 'Name cannot be empty';
-
-  @override
-  String get failedToApplyName => 'Failed to apply name. Please try again.';
 
   @override
   String get unknownContact => 'Unknown Contact';

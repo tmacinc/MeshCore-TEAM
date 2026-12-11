@@ -1255,6 +1255,12 @@ class ConnectionViewModel extends ChangeNotifier {
   /// Update sync status and notify listeners
   void _updateSyncStatus(SyncStatus status) {
     _syncStatus = status;
+    // F-003: the navigation lock for a different radio lasts until its first
+    // sync completes; there's no name prompt to confirm any more.
+    if (status.phase == SyncPhase.complete && _identityConfirmationRequired) {
+      _identityConfirmationRequired = false;
+      debugPrint('[ConnectionVM] 🔓 First sync complete: navigation unlocked');
+    }
     notifyListeners();
   }
 
