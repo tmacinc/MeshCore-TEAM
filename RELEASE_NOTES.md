@@ -34,6 +34,11 @@
 - New **Show Repeaters** layer in the map settings (gear) menu shows the repeaters your radio knows about, wherever they've advertised a position. A green border means your radio hears it directly.
 - Tap a repeater to see its details, navigate to it, or hide it from the map. Hidden repeaters can be shown again from their options on the Contacts tab.
 
+## Navigation
+- The Bluetooth icon at the top of the screen now always opens the **Connection** page, whether you're connected, disconnected or reconnecting. Disconnect from the radio there.
+- While the app is reconnecting, a banner at the top of the Connection page shows which radio it's trying to reach, with a **Stop reconnecting** button.
+- The menu button (☰) now goes straight to **Settings**. **About**, with the app version, is the last row of the Settings page.
+
 ## Fixes
 - With **Location source** set to companion GPS, location tracking now switches to the phone's GPS whenever the radio has no GPS fix, as the map already did. Previously, on Android tracking stopped sending about 20 seconds after the radio lost its fix, and stopped altogether after the app was swiped away. On iOS it kept sending the radio's last position indefinitely. Tracking switches back to the radio as soon as it has a fix again. Custom firmware companion-v1.16.0.4 to v1.17.1.5 doesn't report losing its fix; update to v1.17.1.6 or later.
 - Android: reopening the app after swiping it away while still connected no longer leaves it stuck on the connection screen, showing the radio as connected but idle with a spinner and receiving no chat or teammate locations until you disconnected and reconnected. Messages the radio held while the app was closed are now pulled in when it opens.

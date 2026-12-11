@@ -13,6 +13,7 @@ import 'package:meshcore_team/models/app_language.dart';
 import 'package:meshcore_team/models/app_settings.dart';
 import 'package:meshcore_team/models/capability_message.dart';
 import 'package:meshcore_team/models/channel.dart' show ChannelDataKind;
+import 'package:meshcore_team/widgets/about_settings_tile.dart';
 import 'package:meshcore_team/widgets/add_channel_to_radio.dart';
 import 'package:meshcore_team/widgets/tracking_channel_chooser.dart';
 import 'package:meshcore_team/repositories/channel_repository.dart';
@@ -97,6 +98,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: _androidChildren(l10n, settings),
             ),
           ],
+          const Divider(height: 1),
+          const AboutSettingsTile(),
         ],
       ),
     );

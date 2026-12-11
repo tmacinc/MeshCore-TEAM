@@ -33,6 +33,7 @@ import 'package:meshcore_team/models/map_tile_providers.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:meshcore_team/widgets/reconnecting_banner.dart';
 import '../l10n/app_localizations.dart';
 
 
@@ -224,6 +225,9 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       ),
       body: Column(
         children: [
+          // Stop a stuck auto-reconnect (shown only while reconnecting, F-005)
+          const ReconnectingBanner(),
+
           // Sync progress section (shown when connected)
           if (bleManager.isConnected && !_hideSyncProgress) ...[
             _buildSyncProgressSection(connectionVM),
