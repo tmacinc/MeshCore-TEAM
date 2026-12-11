@@ -377,8 +377,20 @@ class PeerDirectory extends ChangeNotifier {
             target = await _merge(keep: keep, drop: drop);
           }
         } else if (target.radioPublicKey != null) {
-          keyMismatch = keyMismatch ||
-              _hex(target.radioPublicKey!.take(6)) != capPrefix;
+          final stale = _hex(target.radioPublicKey!.take(6)) != capPrefix;
+          if (stale && cap.isFromTracker) {
+            // A tracker only speaks for its own radio, so it was reflashed or
+            // replaced under the same name. Forget the old key, as for a
+            // person who moves radios: discovery then asks it to advertise,
+            // and its advert binds the new key.
+            target = await _update(
+                target.id,
+                PeersCompanion(
+                  radioPublicKey: const Value(null),
+                  radioKeyPrefix: Value(capPrefix),
+                ));
+          }
+          keyMismatch = keyMismatch || stale;
         } else if (target.radioKeyPrefix != capPrefix) {
           target = await _update(
               target.id, PeersCompanion(radioKeyPrefix: Value(capPrefix)));
