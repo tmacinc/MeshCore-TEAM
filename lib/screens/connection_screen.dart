@@ -1367,9 +1367,9 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                           ),
                           Slider(
                             value: txPower.toDouble(),
-                            min: 1,
+                            min: -9, // firmware minimum
                             max: maxPower.toDouble().clamp(1, 30),
-                            divisions: (maxPower.clamp(1, 30) - 1).clamp(1, 29),
+                            divisions: maxPower.clamp(1, 30) + 9,
                             onChanged: isApplying
                                 ? null
                                 : (v) {

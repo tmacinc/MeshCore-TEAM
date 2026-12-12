@@ -364,8 +364,8 @@ class BleResponseParser {
     // Byte 1: adv_type (skip)
     reader.readByte();
 
-    // Bytes 2-3: TX power settings
-    final txPower = reader.readByte();
+    // Bytes 2-3: TX power settings (current power is signed: down to -9 dBm)
+    final txPower = reader.readInt8();
     final maxTxPower = reader.readByte();
 
     // Bytes 4-35: Public key (32 bytes)
