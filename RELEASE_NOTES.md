@@ -51,6 +51,8 @@
 - A teammate carrying a radio you once used, including after swapping radios with you, no longer splits into a second contact under the radio's name while their named one goes stale, and their beacons are no longer mistaken for your own. A teammate who turns up on a radio you already have a contact for is asked who they are, instead of staying unnamed until their hourly check-in.
 - An autonomous tracker now shows on the map of the phone that set it up. Because that phone had been connected to the tracker's radio, its beacons were taken for your own traffic and ignored, and it was dropped from the group on every restart.
 - A tracker that comes back on a reflashed or replacement radio under the same radio name is now picked up again. Phones that knew the old radio kept its old identity and never asked the tracker to introduce itself, so it couldn't be reached as a contact.
+- Connecting to a radio with forwarding firmware no longer sends it the same forwarding settings dozens of times in a row. Other commands sent at that moment, such as a reboot, no longer get stuck behind them.
+- When your team has too few members on the map for forwarding to help (you and one other), your radio now turns forwarding off and the forwarding icon clears. Previously the radio kept forwarding with its last setting indefinitely.
 
 # Release Notes — v1.1.5
 

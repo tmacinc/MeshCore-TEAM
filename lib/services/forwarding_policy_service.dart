@@ -347,7 +347,17 @@ class ForwardingPolicyService extends ChangeNotifier {
   bool get _canPushOverride =>
       _connectionViewModel.isConnected && _firmwareSupportsForwarding;
 
-  Future<void> _applyPolicyIfNeeded({required String trigger}) async {
+  /// Applies run one at a time: each waits for the one before it to finish,
+  /// so the rate limit and the signature check see the last push (B-026).
+  Future<void> _applyQueue = Future<void>.value();
+
+  Future<void> _applyPolicyIfNeeded({required String trigger}) {
+    final run = _applyQueue.then((_) => _applyPolicyNow(trigger: trigger));
+    _applyQueue = run.catchError((Object _) {});
+    return run;
+  }
+
+  Future<void> _applyPolicyNow({required String trigger}) async {
     final override = _debugOverride;
     if (override == null ? !_shouldRun : !_canPushOverride) return;
 
@@ -357,18 +367,19 @@ class ForwardingPolicyService extends ChangeNotifier {
       if (sinceLastPush < _minPushInterval && trigger != 'periodic') {
         return;
       }
-
-      // Forwarding requires more than 2 group members to be useful.
-      if (insufficientGroupMembers) {
-        final keys = _mapVisibleKeys;
-        debugPrint('[ForwardingPolicy] ⏸️ Skipping: group too small'
-            ' (${keys?.length ?? 0} visible contacts,'
-            ' need $_minGroupMembersForForwarding)');
-        return;
-      }
     }
 
-    final decision = override ?? _computeDecision();
+    // Forwarding requires more than 2 group members to be useful, so a group
+    // too small turns it off on the radio (B-028).
+    final decision = override ??
+        (insufficientGroupMembers
+            ? ForwardingDecision(
+                maxHops: 0,
+                prefixes: const [],
+                strategyMode: _resolveStrategy().modeKey,
+                reason: 'group too small',
+              )
+            : _computeDecision());
     final signature = _buildSignature(decision);
 
     if (signature == _lastPolicySignature && trigger != 'periodic') {
