@@ -217,8 +217,8 @@ class AllowedRepeatFreqResponse extends BleResponse {
   }) : super(BleConstants.respAllowedRepeatFreq);
 }
 
-/// Autonomous settings response (respAutonomousSettings = 27)
-/// Format: [0x1B][enabled][channel_hash][interval_sec u16 LE][min_distance_m u16 LE]
+/// Autonomous settings response (respAutonomousSettings = 200)
+/// Format: [0xC8][enabled][channel_hash][interval_sec u16 LE][min_distance_m u16 LE]
 /// then, from firmware with tracker names, the name as UTF-8 and a 0x00.
 class AutonomousSettingsResponse extends BleResponse {
   final bool enabled;

@@ -27,9 +27,8 @@ import 'package:meshcore_team/viewmodels/connection_viewmodel.dart';
 /// - **Change**: +20 s debounce after anything the message carries changes:
 ///   the alias, the radio name, the flags, the tracking channel, or the
 ///   connection itself. Unrelated notifications don't restart the wait.
-/// - **Periodic**: hourly with jitter, so state can't go stale (consumers
-///   treat capability older than 12h as stock firmware) and members who
-///   joined between events still learn our alias.
+/// - **Periodic**: hourly with jitter, so state can't go stale and members
+///   who joined between events still learn our alias.
 /// - **Request**: another member asked us to identify ourselves.
 ///
 /// Also answers `#CAP:R:` advert requests aimed at this radio.
@@ -256,7 +255,7 @@ class CapabilityPublisher {
     });
   }
 
-  /// Refreshes state that would otherwise go stale after 12h, and gives
+  /// Refreshes what members know about us, and gives
   /// members who joined between events a chance to learn our alias. Jittered
   /// so a whole group doesn't transmit at the same moment.
   void _schedulePeriodicPublish() {

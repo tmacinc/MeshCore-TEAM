@@ -36,8 +36,7 @@ import 'dart:convert';
 ///   bit 5–7: reserved, must be 0
 ///
 /// Sent on the tracking channel only, never on a public or hashtag channel,
-/// and never stored in chat. Missing or stale (>12h) capability state is
-/// treated as stock firmware; an alias, once learned, is kept.
+/// and never stored in chat. An alias, once learned, is kept.
 ///
 /// Older app versions require exactly two fields, so they drop v2 silently —
 /// it is still intercepted by the `#CAP:` prefix and never shown as chat.

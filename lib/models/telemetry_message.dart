@@ -30,7 +30,7 @@ class TelemetryMessage {
   final bool needsForwarding;
   final int maxPathObserved;
 
-  /// True when [fwdStatus] byte is the autonomous sentinel (0xFF).
+  /// True when the phone-battery byte is the autonomous sentinel (0xFF).
   /// Autonomous devices send this value to identify themselves without
   /// needing a separate #CAP: advertisement on every beacon.
   final bool isAutonomousDevice;
