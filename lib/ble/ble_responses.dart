@@ -340,9 +340,9 @@ class BleResponseParser {
     final maxChannels = reader.readByte();
 
     final blePin = reader.readUInt32LE();
-    final buildDate = reader.readCString(12);
-    final manufacturer = reader.readCString(40);
-    final versionString = reader.readCString(20);
+    final buildDate = _readFixedString(reader, 12);
+    final manufacturer = _readFixedString(reader, 40);
+    final versionString = _readFixedString(reader, 20);
 
     debugPrint(
         '[Parser] 📱 DEVICE_INFO: FW v$firmwareVersion, maxContacts=$maxContacts, maxChannels=$maxChannels');
@@ -358,6 +358,17 @@ class BleResponseParser {
       manufacturer: manufacturer,
       versionString: versionString,
     );
+  }
+
+  /// A fixed-width, NUL-padded text field: all [width] bytes are consumed
+  /// (or what is left, if the frame ends early) and the text ends at the
+  /// first NUL.
+  static String _readFixedString(BufferReader reader, int width) {
+    final bytes =
+        reader.readBytes(width < reader.remaining ? width : reader.remaining);
+    final end = bytes.indexOf(0);
+    return utf8.decode(end < 0 ? bytes : bytes.sublist(0, end),
+        allowMalformed: true);
   }
 
   static SelfInfoResponse _parseSelfInfo(BufferReader reader) {
