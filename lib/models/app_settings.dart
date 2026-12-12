@@ -131,7 +131,9 @@ class AppSettings {
     String? locationSource,
     bool? telemetryEnabled,
     String? telemetryChannelHash,
+    bool clearTelemetryChannelHash = false,
     String? telemetryChannelName,
+    bool clearTelemetryChannelName = false,
     String? teamAlias,
     bool clearTeamAlias = false,
     bool? teamOnlyFilter,
@@ -171,8 +173,12 @@ class AppSettings {
           collapsedSettingsSections ?? this.collapsedSettingsSections,
       locationSource: locationSource ?? this.locationSource,
       telemetryEnabled: telemetryEnabled ?? this.telemetryEnabled,
-      telemetryChannelHash: telemetryChannelHash ?? this.telemetryChannelHash,
-      telemetryChannelName: telemetryChannelName ?? this.telemetryChannelName,
+      telemetryChannelHash: clearTelemetryChannelHash
+          ? null
+          : (telemetryChannelHash ?? this.telemetryChannelHash),
+      telemetryChannelName: clearTelemetryChannelName
+          ? null
+          : (telemetryChannelName ?? this.telemetryChannelName),
       teamAlias: clearTeamAlias ? null : (teamAlias ?? this.teamAlias),
       teamOnlyFilter: teamOnlyFilter ?? this.teamOnlyFilter,
       teamAliasPrompted: teamAliasPrompted ?? this.teamAliasPrompted,

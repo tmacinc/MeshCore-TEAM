@@ -262,8 +262,8 @@ class SettingsService extends ChangeNotifier {
     }
     _settings = _settings.copyWith(
       telemetryChannelHash: hash,
-      telemetryChannelName:
-          hash == null ? null : _settings.telemetryChannelName,
+      clearTelemetryChannelHash: hash == null,
+      clearTelemetryChannelName: hash == null,
     );
     notifyListeners();
   }
@@ -319,8 +319,10 @@ class SettingsService extends ChangeNotifier {
       await _prefs.remove(_keyTelemetryChannelName);
     }
 
+    final hasName = name != null && name.isNotEmpty;
     _settings = _settings.copyWith(
-      telemetryChannelName: (name != null && name.isNotEmpty) ? name : null,
+      telemetryChannelName: hasName ? name : null,
+      clearTelemetryChannelName: !hasName,
     );
     notifyListeners();
   }
@@ -458,7 +460,9 @@ class SettingsService extends ChangeNotifier {
     _settings = _settings.copyWith(
       currentCompanionPublicKey: publicKeyHex,
       telemetryChannelHash: telemetryHash,
+      clearTelemetryChannelHash: telemetryHash == null,
       telemetryChannelName: telemetryName,
+      clearTelemetryChannelName: telemetryName == null,
     );
     _companionKeyController.add(publicKeyHex); // Notify repositories
     notifyListeners();

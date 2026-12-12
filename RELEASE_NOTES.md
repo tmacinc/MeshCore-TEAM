@@ -53,6 +53,7 @@
 - A tracker that comes back on a reflashed or replacement radio under the same radio name is now picked up again. Phones that knew the old radio kept its old identity and never asked the tracker to introduce itself, so it couldn't be reached as a contact.
 - Connecting to a radio with forwarding firmware no longer sends it the same forwarding settings dozens of times in a row. Other commands sent at that moment, such as a reboot, no longer get stuck behind them.
 - When your team has too few members on the map for forwarding to help (you and one other), your radio now turns forwarding off and the forwarding icon clears. Previously the radio kept forwarding with its last setting indefinitely.
+- Setting the location tracking channel to **None**, or the app clearing it (for example a public channel, which tracking can't use), now takes effect at once. Previously the app kept showing and sending on the old channel until it was restarted. Switching back to a radio whose tracking channel you cleared no longer picks up the channel of the radio you just left.
 
 # Release Notes — v1.1.5
 
