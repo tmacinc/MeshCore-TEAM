@@ -145,15 +145,24 @@ class BleCommands {
     final writer = BufferWriter();
     writer.writeByte(BleConstants.cmdSetChannel);
     writer.writeByte(channelIndex);
-    // Write name as fixed 32-byte field (null-padded)
-    final nameBytes = name.codeUnits.take(32).toList();
-    writer.writeBytes(Uint8List.fromList(nameBytes));
-    // Pad to 32 bytes
-    for (int i = nameBytes.length; i < 32; i++) {
-      writer.writeByte(0);
-    }
+    writer.writeBytes(_nameField32(name));
     writer.writeBytes(psk); // 16-byte PSK
     return writer.toBytes();
+  }
+
+  /// [name] as UTF-8 in a fixed 32-byte, NUL-padded field. The firmware keeps
+  /// at most 31 bytes (32-byte buffer with its NUL), so the name is cut to 31
+  /// bytes on a character boundary.
+  static Uint8List _nameField32(String name) {
+    final field = Uint8List(32);
+    var length = 0;
+    for (final rune in name.runes) {
+      final bytes = utf8.encode(String.fromCharCode(rune));
+      if (length + bytes.length > 31) break;
+      field.setAll(length, bytes);
+      length += bytes.length;
+    }
+    return field;
   }
 
   /// Build REMOVE_CONTACT command
@@ -304,13 +313,7 @@ class BleCommands {
   static Uint8List buildSetAdvertName(String name) {
     final writer = BufferWriter();
     writer.writeByte(BleConstants.cmdSetAdvertName);
-    // Write name as fixed 32-byte field (null-padded)
-    final nameBytes = name.codeUnits.take(32).toList();
-    writer.writeBytes(Uint8List.fromList(nameBytes));
-    // Pad to 32 bytes
-    for (int i = nameBytes.length; i < 32; i++) {
-      writer.writeByte(0);
-    }
+    writer.writeBytes(_nameField32(name));
     return writer.toBytes();
   }
 

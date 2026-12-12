@@ -55,6 +55,7 @@
 - When your team has too few members on the map for forwarding to help (you and one other), your radio now turns forwarding off and the forwarding icon clears. Previously the radio kept forwarding with its last setting indefinitely.
 - Setting the location tracking channel to **None**, or the app clearing it (for example a public channel, which tracking can't use), now takes effect at once. Previously the app kept showing and sending on the old channel until it was restarted. Switching back to a radio whose tracking channel you cleared no longer picks up the channel of the radio you just left.
 - A radio set to a negative transmit power now shows it (for example -5 dBm instead of 251 dBm). The TX power slider in Radio Settings now goes down to -9 dBm, the lowest the firmware accepts.
+- Radio names and channel names with accents, other alphabets or emoji (for example "Café") are now saved to the radio correctly. Previously they were stored garbled, and a channel with such a name failed to load. A channel saved that way by an older version now loads, with the broken letter shown as �; rename it to fix it. Names longer than the radio's 31-byte limit are shortened without cutting a letter in half.
 
 # Release Notes — v1.1.5
 

@@ -527,12 +527,14 @@ class BleResponseParser {
     final channelIndex = reader.readByte();
     debugPrint('[Parser] 🔧 Channel index: $channelIndex');
 
-    // Name is a fixed 32-byte field (null-terminated within)
+    // Name is a fixed 32-byte field (null-terminated within). Malformed UTF-8
+    // (names older app versions stored as UTF-16 code units) is allowed, so
+    // such a channel still loads.
     final nameBytes = reader.readBytes(32);
     final nullIndex = nameBytes.indexOf(0);
     final name = nullIndex >= 0
-        ? utf8.decode(nameBytes.sublist(0, nullIndex))
-        : utf8.decode(nameBytes).trim();
+        ? utf8.decode(nameBytes.sublist(0, nullIndex), allowMalformed: true)
+        : utf8.decode(nameBytes, allowMalformed: true).trim();
     debugPrint('[Parser] 🔧 Channel name: "$name"');
 
     // PSK is a fixed 16-byte binary field
