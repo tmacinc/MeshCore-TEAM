@@ -58,6 +58,7 @@ class AppSettings {
   final bool mapShowWaypointNames;
   final bool mapShowContactPaths;
   final bool mapShowRepeaters;
+  final bool mapShowWaypoints;
   final bool distanceRingsEnabled;
   final String distanceRingInterval; // '500m', '1km', '2km'
 
@@ -107,6 +108,7 @@ class AppSettings {
     this.mapShowWaypointNames = true,
     this.mapShowContactPaths = false,
     this.mapShowRepeaters = false,
+    this.mapShowWaypoints = true,
     this.distanceRingsEnabled = false,
     this.distanceRingInterval = '500m',
     this.lastConnectedDevice,
@@ -150,6 +152,7 @@ class AppSettings {
     bool? mapShowWaypointNames,
     bool? mapShowContactPaths,
     bool? mapShowRepeaters,
+    bool? mapShowWaypoints,
     bool? distanceRingsEnabled,
     String? distanceRingInterval,
     String? lastConnectedDevice,
@@ -199,6 +202,7 @@ class AppSettings {
       mapShowWaypointNames: mapShowWaypointNames ?? this.mapShowWaypointNames,
       mapShowContactPaths: mapShowContactPaths ?? this.mapShowContactPaths,
       mapShowRepeaters: mapShowRepeaters ?? this.mapShowRepeaters,
+      mapShowWaypoints: mapShowWaypoints ?? this.mapShowWaypoints,
       distanceRingsEnabled: distanceRingsEnabled ?? this.distanceRingsEnabled,
       distanceRingInterval: distanceRingInterval ?? this.distanceRingInterval,
       lastConnectedDevice: lastConnectedDevice ?? this.lastConnectedDevice,

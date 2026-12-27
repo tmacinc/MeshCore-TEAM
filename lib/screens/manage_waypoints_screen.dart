@@ -184,6 +184,13 @@ class _ManageWaypointsScreenState extends State<ManageWaypointsScreen> {
     });
   }
 
+  Future<void> _setSelectedVisibility(bool isVisible) async {
+    final db = context.read<AppDatabase>();
+    await db.waypointsDao
+        .setVisibilityForIds(_selectedWaypointIds.toList(), isVisible);
+    _exitMultiSelectMode();
+  }
+
   Future<void> _deleteSelectedWaypoints() async {
     if (_selectedWaypointIds.isEmpty) return;
 
@@ -745,6 +752,18 @@ class _ManageWaypointsScreenState extends State<ManageWaypointsScreen> {
             ? [
                 if (_selectedWaypointIds.isNotEmpty)
                   IconButton(
+                    tooltip: l10n.showSelected,
+                    onPressed: () => _setSelectedVisibility(true),
+                    icon: const Icon(Icons.visibility),
+                  ),
+                if (_selectedWaypointIds.isNotEmpty)
+                  IconButton(
+                    tooltip: l10n.hideSelected,
+                    onPressed: () => _setSelectedVisibility(false),
+                    icon: const Icon(Icons.visibility_off),
+                  ),
+                if (_selectedWaypointIds.isNotEmpty)
+                  IconButton(
                     tooltip: l10n.shareSelected,
                     onPressed: _shareSelectedWaypoints,
                     icon: const Icon(Icons.share),
@@ -782,6 +801,12 @@ class _ManageWaypointsScreenState extends State<ManageWaypointsScreen> {
                       case 'select_multiple':
                         _enterMultiSelectMode();
                         break;
+                      case 'show_all':
+                        db.waypointsDao.setVisibilityForAll(true);
+                        break;
+                      case 'hide_all':
+                        db.waypointsDao.setVisibilityForAll(false);
+                        break;
                       case 'delete_received':
                         _deleteAllReceived();
                         break;
@@ -802,6 +827,14 @@ class _ManageWaypointsScreenState extends State<ManageWaypointsScreen> {
                     PopupMenuItem(
                       value: 'select_multiple',
                       child: Text(l10n.selectMultiple),
+                    ),
+                    PopupMenuItem(
+                      value: 'show_all',
+                      child: Text(l10n.showAll),
+                    ),
+                    PopupMenuItem(
+                      value: 'hide_all',
+                      child: Text(l10n.hideAll),
                     ),
                     const PopupMenuDivider(),
                     PopupMenuItem(
@@ -902,11 +935,27 @@ class _ManageWaypointsScreenState extends State<ManageWaypointsScreen> {
                           title: Text(w.name),
                           subtitle: Text(subtitle),
                           isThreeLine: true,
+                          textColor: w.isVisible
+                              ? null
+                              : Theme.of(context).disabledColor,
                           trailing: _isMultiSelectMode
                               ? null
                               : Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
+                                    IconButton(
+                                      tooltip: w.isVisible
+                                          ? l10n.hideOnMap
+                                          : l10n.showOnMap,
+                                      onPressed: () => db.waypointsDao
+                                          .toggleVisibility(
+                                              w.id, !w.isVisible),
+                                      icon: Icon(
+                                        w.isVisible
+                                            ? Icons.visibility
+                                            : Icons.visibility_off,
+                                      ),
+                                    ),
                                     if (!w.isReceived)
                                       IconButton(
                                         tooltip: l10n.edit,

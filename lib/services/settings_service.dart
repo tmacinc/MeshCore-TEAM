@@ -34,6 +34,7 @@ class SettingsService extends ChangeNotifier {
   static const String _keyMapShowWaypointNames = 'map_show_waypoint_names';
   static const String _keyMapShowContactPaths = 'map_show_contact_paths';
   static const String _keyMapShowRepeaters = 'map_show_repeaters';
+  static const String _keyMapShowWaypoints = 'map_show_waypoints';
   static const String _keyDistanceRingsEnabled = 'distance_rings_enabled';
   static const String _keyDistanceRingInterval = 'distance_ring_interval';
   static const String _keyLastConnectedDevice = 'last_connected_device';
@@ -192,6 +193,7 @@ class SettingsService extends ChangeNotifier {
       mapShowWaypointNames: _prefs.getBool(_keyMapShowWaypointNames) ?? true,
       mapShowContactPaths: _prefs.getBool(_keyMapShowContactPaths) ?? false,
       mapShowRepeaters: _prefs.getBool(_keyMapShowRepeaters) ?? false,
+      mapShowWaypoints: _prefs.getBool(_keyMapShowWaypoints) ?? true,
       distanceRingsEnabled: _prefs.getBool(_keyDistanceRingsEnabled) ?? false,
       distanceRingInterval:
           _prefs.getString(_keyDistanceRingInterval) ?? '500m',
@@ -410,6 +412,14 @@ class SettingsService extends ChangeNotifier {
   Future<void> setMapShowRepeaters(bool enabled) async {
     await _prefs.setBool(_keyMapShowRepeaters, enabled);
     _settings = _settings.copyWith(mapShowRepeaters: enabled);
+    notifyListeners();
+  }
+
+  /// Show or hide all waypoints and routes on the map, without changing
+  /// each one's own visibility.
+  Future<void> setMapShowWaypoints(bool enabled) async {
+    await _prefs.setBool(_keyMapShowWaypoints, enabled);
+    _settings = _settings.copyWith(mapShowWaypoints: enabled);
     notifyListeners();
   }
 

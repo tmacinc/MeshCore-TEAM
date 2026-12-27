@@ -1252,6 +1252,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                             });
                           },
                         ),
+                        ListTile(
+                          leading: const Icon(Icons.visibility_off),
+                          title: Text(l10n.hideFromMap),
+                          onTap: () async {
+                            Navigator.of(context).pop();
+                            await db.waypointsDao
+                                .toggleVisibility(waypoint.id, false);
+                          },
+                        ),
                         if (!waypoint.isReceived)
                           ListTile(
                             leading: const Icon(Icons.edit),
@@ -1785,6 +1794,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final showWaypointNames = settingsService.settings.mapShowWaypointNames;
     final showContactPaths = settingsService.settings.mapShowContactPaths;
     final showRepeaters = settingsService.settings.mapShowRepeaters;
+    final showWaypoints = settingsService.settings.mapShowWaypoints;
 
     final companionLocation = context.watch<CompanionLocationService>();
     final usingCompanionGps = companionLocation.usingCompanion;
@@ -1877,6 +1887,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   await settingsService
                       .setMapShowTrackedUserNames(!showTrackedUserNames);
                   break;
+                case 'toggle_waypoints':
+                  await settingsService.setMapShowWaypoints(!showWaypoints);
+                  break;
                 case 'toggle_waypoint_names':
                   await settingsService
                       .setMapShowWaypointNames(!showWaypointNames);
@@ -1940,6 +1953,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               }
             },
             itemBuilder: (context) {
+              // The menu inherits the app bar's icon colour (white), which
+              // can't be seen on the light theme's menu background.
+              final checkColor = Theme.of(context).colorScheme.onSurface;
               return [
                 PopupMenuItem<String>(
                   value: 'download_map_area',
@@ -1970,6 +1986,24 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                             ? Icons.check
                             : Icons.check_box_outline_blank,
                         size: 18,
+                        color: checkColor,
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'toggle_waypoints',
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(l10n.showWaypointsAndRoutes),
+                      ),
+                      Icon(
+                        showWaypoints
+                            ? Icons.check
+                            : Icons.check_box_outline_blank,
+                        size: 18,
+                        color: checkColor,
                       ),
                     ],
                   ),
@@ -1986,6 +2020,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                             ? Icons.check
                             : Icons.check_box_outline_blank,
                         size: 18,
+                        color: checkColor,
                       ),
                     ],
                   ),
@@ -2003,6 +2038,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                             ? Icons.check
                             : Icons.check_box_outline_blank,
                         size: 18,
+                        color: checkColor,
                       ),
                     ],
                   ),
@@ -2019,6 +2055,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                             ? Icons.check
                             : Icons.check_box_outline_blank,
                         size: 18,
+                        color: checkColor,
                       ),
                     ],
                   ),
@@ -2356,7 +2393,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               StreamBuilder<List<WaypointData>>(
                 stream: db.waypointsDao.watchVisibleWaypoints(),
                 builder: (context, snapshot) {
-                  final waypoints = snapshot.data ?? const <WaypointData>[];
+                  final waypoints = showWaypoints
+                      ? snapshot.data ?? const <WaypointData>[]
+                      : const <WaypointData>[];
                   final routeLines = <Polyline>[];
 
                   for (final wp in waypoints) {
@@ -2462,7 +2501,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               StreamBuilder<List<WaypointData>>(
                 stream: db.waypointsDao.watchVisibleWaypoints(),
                 builder: (context, snapshot) {
-                  final waypoints = snapshot.data ?? const <WaypointData>[];
+                  final waypoints = showWaypoints
+                      ? snapshot.data ?? const <WaypointData>[]
+                      : const <WaypointData>[];
                   if (waypoints.isEmpty) return const SizedBox.shrink();
 
                   return MarkerLayer(

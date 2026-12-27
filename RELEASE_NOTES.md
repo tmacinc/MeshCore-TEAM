@@ -33,6 +33,11 @@
 ## Map
 - New **Show Repeaters** layer in the map settings (gear) menu shows the repeaters your radio knows about, wherever they've advertised a position. A green border means your radio hears it directly.
 - Tap a repeater to see its details, navigate to it, or hide it from the map. Hidden repeaters can be shown again from their options on the Contacts tab.
+- Waypoints and routes can now be hidden from the map without deleting them:
+  - **Show Waypoints & Routes** in the map settings (gear) menu hides or shows them all at once. Turning it back on brings back exactly the ones that were showing.
+  - Tap a waypoint or route on the map and choose **Hide from map**.
+  - In **Manage Waypoints & Routes**, the eye button on each one hides or shows it, and hidden ones are greyed out. The menu has **Show all** and **Hide all**, and when several are selected you can show or hide just those.
+  - A hidden waypoint or route stays hidden when a teammate sends an update to it.
 
 ## Navigation
 - The Bluetooth icon at the top of the screen now always opens the **Connection** page, whether you're connected, disconnected or reconnecting. Disconnect from the radio there.
@@ -56,6 +61,7 @@
 - Setting the location tracking channel to **None**, or the app clearing it (for example a public channel, which tracking can't use), now takes effect at once. Previously the app kept showing and sending on the old channel until it was restarted. Switching back to a radio whose tracking channel you cleared no longer picks up the channel of the radio you just left.
 - A radio set to a negative transmit power now shows it (for example -5 dBm instead of 251 dBm). The TX power slider in Radio Settings now goes down to -9 dBm, the lowest the firmware accepts.
 - Radio names and channel names with accents, other alphabets or emoji (for example "Café") are now saved to the radio correctly. Previously they were stored garbled, and a channel with such a name failed to load. A channel saved that way by an older version now loads, with the broken letter shown as �; rename it to fix it. Names longer than the radio's 31-byte limit are shortened without cutting a letter in half.
+- In the light theme, the check marks and empty boxes next to the toggles in the map settings (gear) menu were white on a white menu and almost impossible to see. They're now dark in the light theme.
 
 # Release Notes — v1.1.5
 

@@ -1068,6 +1068,36 @@ abstract class AppLocalizations {
   /// **'Show Repeaters'**
   String get showRepeaters;
 
+  /// No description provided for @showWaypointsAndRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Waypoints & Routes'**
+  String get showWaypointsAndRoutes;
+
+  /// No description provided for @showAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get showAll;
+
+  /// No description provided for @hideAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide all'**
+  String get hideAll;
+
+  /// No description provided for @showSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Show selected'**
+  String get showSelected;
+
+  /// No description provided for @hideSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide selected'**
+  String get hideSelected;
+
   /// No description provided for @hideFromMap.
   ///
   /// In en, this message translates to:

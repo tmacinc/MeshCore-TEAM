@@ -497,6 +497,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showRepeaters => 'Show Repeaters';
 
   @override
+  String get showWaypointsAndRoutes => 'Show Waypoints & Routes';
+
+  @override
+  String get showAll => 'Show all';
+
+  @override
+  String get hideAll => 'Hide all';
+
+  @override
+  String get showSelected => 'Show selected';
+
+  @override
+  String get hideSelected => 'Hide selected';
+
+  @override
   String get hideFromMap => 'Hide from map';
 
   @override

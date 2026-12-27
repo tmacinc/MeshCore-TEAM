@@ -499,6 +499,21 @@ class AppLocalizationsNl extends AppLocalizations {
   String get showRepeaters => 'Repeaters tonen';
 
   @override
+  String get showWaypointsAndRoutes => 'Waypoints en routes tonen';
+
+  @override
+  String get showAll => 'Alles tonen';
+
+  @override
+  String get hideAll => 'Alles verbergen';
+
+  @override
+  String get showSelected => 'Selectie tonen';
+
+  @override
+  String get hideSelected => 'Selectie verbergen';
+
+  @override
   String get hideFromMap => 'Verbergen op kaart';
 
   @override

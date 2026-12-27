@@ -502,6 +502,21 @@ class AppLocalizationsFr extends AppLocalizations {
   String get showRepeaters => 'Afficher les répéteurs';
 
   @override
+  String get showWaypointsAndRoutes => 'Afficher les waypoints et itinéraires';
+
+  @override
+  String get showAll => 'Tout afficher';
+
+  @override
+  String get hideAll => 'Tout masquer';
+
+  @override
+  String get showSelected => 'Afficher la sélection';
+
+  @override
+  String get hideSelected => 'Masquer la sélection';
+
+  @override
   String get hideFromMap => 'Masquer de la carte';
 
   @override

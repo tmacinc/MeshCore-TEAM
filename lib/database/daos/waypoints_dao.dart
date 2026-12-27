@@ -128,6 +128,21 @@ class WaypointsDao extends DatabaseAccessor<AppDatabase>
     ));
   }
 
+  /// Show or hide several waypoints at once
+  Future<void> setVisibilityForIds(Iterable<String> ids, bool isVisible) {
+    return (update(waypoints)..where((t) => t.id.isIn(ids)))
+        .write(WaypointsCompanion(
+      isVisible: Value(isVisible),
+    ));
+  }
+
+  /// Show or hide every waypoint
+  Future<void> setVisibilityForAll(bool isVisible) {
+    return update(waypoints).write(WaypointsCompanion(
+      isVisible: Value(isVisible),
+    ));
+  }
+
   /// Delete a waypoint
   Future<int> deleteWaypoint(String id) {
     return (delete(waypoints)..where((t) => t.id.equals(id))).go();
