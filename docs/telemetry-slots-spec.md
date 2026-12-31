@@ -50,6 +50,28 @@ Each phone keeps a table of peers and their slots, built from received telemetry
 - **Tentative slot:** the peer has used it once. New users avoid it when choosing.
 - **Expiry:** a slot frees up after about 3 missed updates at that peer's usual interval.
 
+### Estimating the slot from arrival time
+
+The timestamp shows which slot the sender **meant** to use. Arrival time and hop count show which slot they **actually** used, by our clock. Only the hops from the sender to us matter, not how far the packet travels afterwards.
+
+`send time ≈ arrival time − airtime − hops × (average relay delay + airtime)`
+
+At the baseline settings that is `arrival − 0.25 − hops × 0.57 s`. Airtime is calculated from the current radio settings.
+
+| Hops to us | Subtract | Uncertainty from relay delays |
+|---|---|---|
+| 0 | 0.25 s | – |
+| 1 | 0.8 s | ±0.3 s |
+| 2 | 1.4 s | ±0.6 s |
+| 3 | 2.0 s | ±1.0 s |
+
+- Take arrival time from the first copy heard (`PUSH_LOG_RX_DATA`), not from when the message is later read from the radio.
+- Use the timestamp's slot by default, with this estimate as a check.
+- If the two disagree by more than the uncertainty over several updates, one of the clocks is probably wrong. Treat **both** slots as taken.
+- If most peers disagree by a similar amount, our own clock is probably the wrong one.
+- At 3 or more hops, one estimate can be a slot out, so average several updates.
+- Busy channels and BLE add further delay, so measure the real values in the HIL tests.
+
 ## 5. Choosing a slot
 
 1. Send one position straight away, so the user appears on the map.
@@ -114,7 +136,7 @@ A 0.25 s packet centred in a 2 s slot leaves about ±0.87 s. The ±0.5 s random 
 
 - Phones that recently had network time should normally be close enough.
 - Phones offline for days may drift by a second or more. Correcting from GPS time is a possible addition.
-- For packets received directly, comparing arrival time with the timestamp can reveal a phone with a wrong clock.
+- Comparing the timestamp with the arrival estimate (section 4) can reveal a wrong clock, including through relays. It becomes less precise with each hop.
 
 ## 9. Relaying and airtime
 
@@ -164,6 +186,15 @@ While forwarding is on, any peer reporting a path length above 0 cancels the 5-m
 **Proposal:** for wind-down, use the lowest hop count from each peer's last 3 updates. Turning forwarding on is unchanged.
 
 **To confirm on hardware:** a peer reachable only through a repeater never reports a path length of 0, so forwarding may stay on indefinitely once triggered. The proposal above does not fix this case.
+
+**Out-of-range peers keep their hop requirement.** A peer that goes quiet should still count, using their last known hop count, so they reconnect as soon as someone is in reach. Someone who has really left is removed from the group by the users. The 3-update rule applies only to updates actually received, so silence never lowers the hop requirement.
+
+Two cases where a quiet peer stops counting. Both are fine as they are:
+
+- **After 12 hours:** intentional, so the group resets from day to day.
+- **After an app restart:** only that phone forgets. Its teammates still signal that forwarding is needed, so it turns forwarding back on at the next `#TEL` it hears from one of them. It would only matter if everyone restarted.
+
+**Hop limit:** there is no fixed cap. The limit is the longest path seen plus one, up to the protocol maximum of 63. (The app previously stopped at 4.)
 
 ## 11. Compatibility
 
@@ -252,18 +283,31 @@ Do these first, because the settings determine the airtime behind every other re
 
 Calculated values compared with SF7, 62.5 kHz, all at CR5:
 
-| Setting | Airtime per packet | Sensitivity change |
-|---|---|---|
-| SF7, 62.5 kHz (baseline) | 254 ms | – |
-| SF7, 125 kHz | 127 ms | about 3 dB worse |
-| SF8, 125 kHz | 233 ms | about 0.5 dB worse |
-| SF8, 62.5 kHz | 467 ms | about 2.5 dB better |
+| Setting | Airtime per packet | Sensitivity change | Likely range in trees |
+|---|---|---|---|
+| SF7, 62.5 kHz (baseline) | 254 ms | – | – |
+| SF7, 125 kHz | 127 ms | about 3 dB worse | up to about 15% shorter |
+| SF7, 250 kHz | 64 ms | about 6 dB worse | up to about 30% shorter |
+| SF8, 125 kHz | 233 ms | about 0.5 dB worse | about the same |
+| SF9, 125 kHz | 361 ms | about 2 dB better | up to about 10% further |
+| SF8, 62.5 kHz | 467 ms | about 2.5 dB better | up to about 15% further |
 
-- SF7 at 125 kHz halves airtime for a modest loss of range.
-- SF8 at 62.5 kHz nearly doubles airtime, but could still win if the extra range removes a relay hop.
+Range figures are rough estimates. Antenna height, body blocking and frequency will often matter more than 2 dB.
+
+- SF7 at 125 kHz halves airtime for a modest loss of range. It is the main candidate for faster updates.
+- SF7 at 250 kHz halves it again, for a further loss of range.
+- SF9 at 125 kHz is 42% slower than the baseline. It only wins if the extra 2 dB regularly saves a relay hop.
 - **Judge each setting on total airtime to reach the whole group**, not on range alone.
 - Record SNR and direct copy rate against distance, with only one radio sending at a time so collisions don't affect the result.
 - Use the same positions, antennas and transmit power for each setting.
+
+**Tree range test:** compare SF7 at 62.5, 125 and 250 kHz, plus SF9 at 125 kHz.
+
+- For each setting, record the range where the direct copy rate drops, and the SNR margin at typical group spacing.
+- Then run the whole group at normal spacing with forwarding on. Record hops, relaying neighbours heard, local airtime and delivery rate.
+- The second part matters most: it shows whether shorter packets outweigh the extra hops.
+
+All radios must use the same settings, including repeaters. Using existing public repeaters means keeping their settings.
 
 Take the best one or two settings into the HIL tests.
 
@@ -325,7 +369,39 @@ If slots show no clear gain in the hidden-node layout, they aren't worth the com
 
 Slot choice, the 6-to-8 example, clash rule, expiry and interval rounding. The Dart and Kotlin versions must give the same results.
 
-## 14. Suggested order
+## 14. Network profiles: trading range for speed
+
+**Idea:** run the fastest radio settings the group's real spacing allows, and let forwarding cover the lost range. Collisions and airtime are local, not network-wide, so shorter range is not only a cost.
+
+`local load ≈ users × (1 + relaying neighbours in range) × airtime per packet ÷ interval`
+
+Faster settings can help twice: each packet is shorter, and fewer neighbours repeat it within earshot. **Repeats are local, but original updates are not:** every update still reaches the whole group, so each area carries at least one copy of everyone's telemetry.
+
+Calculated for 10 users forwarding at 60 s. The neighbour counts are examples, not measurements:
+
+| Setting | Relaying neighbours heard | Local load |
+|---|---|---|
+| SF7, 62.5 kHz | 9 (everyone) | 42% |
+| SF7, 125 kHz | 9 (compact group) | 21% |
+| SF7, 125 kHz | 4 (spread out) | 11% |
+| SF7, 250 kHz | 3 (spread out) | 4% |
+
+**Costs**
+
+- More hidden nodes, so slots matter more.
+- More hops, so more chances to lose a packet, and one person moving can split the group.
+- Reaching a distant node takes longer, because each node raises its hop limit step by step as it sees longer paths.
+
+**Choosing settings**
+
+- Use the measured SNR margin on the links that hold the group together. Doubling bandwidth costs about 3 dB, so 10 dB or more to spare on the weakest essential link suggests room to go faster.
+- Start with a few tested profiles, such as Fast, Balanced and Long Range, chosen before heading out. Team Config already carries radio settings, so it can share them.
+- The app could later recommend a profile from logged SNR.
+- Don't switch settings live at first: anyone who misses the change is cut off.
+
+**Later option:** send most updates only to nearby users, and every third or fourth to the whole group. This would make original updates local too, but needs firmware work.
+
+## 15. Suggested order
 
 1. Diagnostics recording and the analysis tool
 2. Radio settings and range tests
@@ -334,11 +410,11 @@ Slot choice, the 6-to-8 example, clash rule, expiry and interval rounding. The D
 5. Breaking-point tests for both methods
 6. Forwarding wind-down change, measured separately
 7. Slots in the iOS and Android apps, then the field test
-8. Later, if needed: fewer redundant repeats in the TEAM firmware, slots for trackers, clash reports
+8. Later, if needed: fewer redundant repeats in the TEAM firmware, slots for trackers, clash reports, network profiles, nearby-only updates
 
 Slots are proven on the HIL setup before the harder Android work begins.
 
-## 15. Open questions
+## 16. Open questions
 
 - [ ] Are 30, 60, 120 and 180 s the right interval choices, and should 240 or 300 s be added?
 - [ ] Should the interval lengthen automatically when forwarding turns on?
@@ -350,3 +426,4 @@ Slots are proven on the HIL setup before the harder Android work begins.
 - [ ] Should there be an on/off setting, or a beta-only switch for testing?
 - [ ] What should happen above about 15 users, when gaps get too short for repeats?
 - [ ] For the HIL setup, how will the hidden-node layout be made: attenuators, shielding or distance?
+- [ ] How many network profiles are useful, and which settings should each one use?

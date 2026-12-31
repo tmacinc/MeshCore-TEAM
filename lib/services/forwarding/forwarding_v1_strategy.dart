@@ -17,8 +17,8 @@ import 'package:meshcore_team/services/forwarding/forwarding_strategy.dart';
 ///   • Forwarding ACTIVATES (from off) when any tracked contact:
 ///       - reports [needsForwarding]=true in its last #TEL, OR
 ///       - has not been heard for longer than [_staleThreshold].
-///     maxHops = max(observedPathLen across tracked contacts) + 1,
-///     clamped to [1.._maxHopsCeiling].
+///     maxHops = max(observedPathLen across tracked contacts) + 1, so it
+///     grows with the network. The only limit is what a packet can carry.
 ///   • Hold-down STARTS when forwarding is on AND ALL tracked contacts
 ///     report [maxPathObserved]=0 in their TEL — meaning the entire
 ///     network agrees it is in a zero-hop condition.  maxHops is held
@@ -32,7 +32,9 @@ import 'package:meshcore_team/services/forwarding/forwarding_strategy.dart';
 class ForwardingV1Strategy implements ForwardingStrategy {
   static const Duration _staleThreshold = Duration(minutes: 5);
   static const Duration _holdDuration = Duration(minutes: 5);
-  static const int _maxHopsCeiling = 4;
+
+  /// Protocol limit, not policy: the hop count is a 6-bit field on the wire.
+  static const int _maxWireHops = 63;
 
   /// Called when internal state changes and a fresh [compute] push is needed
   /// (e.g. hold-down timer expired).  Wired by [ForwardingPolicyService].
@@ -127,7 +129,7 @@ class ForwardingV1Strategy implements ForwardingStrategy {
       // contact is stale (lost contact — assume they may need relaying).
       if (anyRemoteNeedsForwarding || anyStale) {
         _cancelHold();
-        _currentMaxHops = (maxObserved + 1).clamp(1, _maxHopsCeiling);
+        _currentMaxHops = (maxObserved + 1).clamp(1, _maxWireHops);
         _advertiseNeedsForwarding = true;
         return _decision(
             'Forwarding active: maxObserved=$maxObserved → maxHops=$_currentMaxHops');
@@ -147,7 +149,7 @@ class ForwardingV1Strategy implements ForwardingStrategy {
       }
       // Still multi-hop activity — cancel any hold, update maxHops.
       _cancelHold();
-      _currentMaxHops = (maxObserved + 1).clamp(1, _maxHopsCeiling);
+      _currentMaxHops = (maxObserved + 1).clamp(1, _maxWireHops);
       _advertiseNeedsForwarding = true;
       return _decision(
           'Forwarding active: maxObserved=$maxObserved → maxHops=$_currentMaxHops');
