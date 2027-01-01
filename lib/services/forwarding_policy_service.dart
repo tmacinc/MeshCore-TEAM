@@ -9,17 +9,30 @@ import 'package:meshcore_team/database/database.dart';
 import 'package:meshcore_team/database/daos/contacts_dao.dart';
 import 'package:meshcore_team/database/daos/channels_dao.dart';
 import 'package:meshcore_team/models/app_settings.dart';
+import 'package:meshcore_team/models/backup_list.dart';
 import 'package:meshcore_team/models/topology_event.dart';
+import 'package:meshcore_team/models/topology_message.dart';
 import 'package:meshcore_team/database/daos/peers_dao.dart';
 import 'package:meshcore_team/models/team_map_visibility.dart';
 import 'package:meshcore_team/services/peer_directory.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_strategy.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_v1_strategy.dart';
 import 'package:meshcore_team/services/forwarding/topology_forwarding_strategy.dart';
+import 'package:meshcore_team/services/forwarding/forwarding_recorder.dart';
+import 'package:meshcore_team/services/forwarding/forwarding_v2.dart';
 import 'package:meshcore_team/services/settings_service.dart';
 import 'package:meshcore_team/viewmodels/connection_viewmodel.dart';
 import 'package:meshcore_team/repositories/message_repository.dart';
 import 'package:meshcore_team/models/telemetry_event.dart';
+
+/// What a radio repeats at once (null = everyone) and backs up, by the first 6
+/// bytes of each key in hex.
+typedef AppliedRoles = ({
+  int maxHops,
+  Set<String>? repeat,
+  Map<String, Set<String>> backup,
+  String reason
+});
 
 class ForwardingPolicyService extends ChangeNotifier {
   static const Duration _periodicInterval = Duration(seconds: 60);
@@ -103,8 +116,16 @@ class ForwardingPolicyService extends ChangeNotifier {
           : null;
 
   /// Called for each #T: of our own, with the position in it.
-  void onTopologySent(double latitude, double longitude) =>
-      _topologyStrategy.onSent(latitude, longitude);
+  void onTopologySent(double latitude, double longitude) {
+    _topologyStrategy.onSent(latitude, longitude);
+    final sent = _topologyStrategy.lastSent;
+    if (sent == null) return;
+    recorder.add('tx', {
+      'members': _shorts(sent.$1),
+      'direct': _shorts(sent.$2),
+      'interval': _settings.settings.telemetryIntervalSeconds,
+    });
+  }
 
   /// The Android sender keeps a copy of [topologyRecord]: tell it when that
   /// changes.
@@ -128,6 +149,103 @@ class ForwardingPolicyService extends ChangeNotifier {
   bool get insufficientGroupMembers =>
       _mapVisibleCount < _minGroupMembersForForwarding;
 
+  /// Diagnostics recording, off until started.
+  final ForwardingRecorder recorder;
+
+  List<V2MemberStatus> get v2Status => _topologyStrategy.status;
+
+  ForwardingDecision? _lastApplied;
+
+  /// What the radio was last told.
+  AppliedRoles? get appliedRoles {
+    final applied = _lastApplied;
+    return applied == null ? null : _roles(applied);
+  }
+
+  AppliedRoles _roles(ForwardingDecision d) {
+    String hex(Uint8List key) => _upperHex(key).toLowerCase();
+    final own = _connectionViewModel.deviceCapabilities?.publicKey;
+    final me = own == null ? null : hex(own).substring(0, 12);
+    final ids = v2Status.map((m) => m.id).toList();
+    final list = d.backup ?? const BackupList([], []);
+    // The radio takes 3 bytes of a forwarder's key.
+    final forwarders = [
+      for (final f in list.forwarders)
+        ids.firstWhere((id) => id.startsWith(hex(f)), orElse: () => hex(f)),
+    ];
+    return (
+      maxHops: d.maxHops,
+      // Its own key alone stands for nobody.
+      repeat: d.prefixes.isEmpty
+          ? null
+          : {
+              for (final p in d.prefixes)
+                if (hex(p) != me) hex(p),
+            },
+      backup: {
+        for (final (sender, mask) in list.senders)
+          hex(sender): {
+            for (var i = 0; i < forwarders.length; i++)
+              if (mask >> i & 1 == 1) forwarders[i],
+          },
+      },
+      reason: d.reason,
+    );
+  }
+
+  Future<void> startRecording({required String appVersion}) async {
+    final own = _connectionViewModel.deviceCapabilities?.publicKey;
+    await recorder.start(own == null ? 'none' : _short(_upperHex(own)), {
+      'app': appVersion,
+      'strategy': effectiveAlgorithmMode,
+      'interval': _settings.settings.telemetryIntervalSeconds,
+    });
+  }
+
+  static String _short(String id) => id.substring(0, 4).toLowerCase();
+  static List<String> _shorts(Iterable<String> ids) =>
+      ids.map(_short).toList()..sort();
+
+  void _recordReceived(String? id, int hops,
+      {TopologyMessage? record, bool isTracker = false}) {
+    if (!recorder.isRecording) return;
+    final status = v2Status.where((m) => m.id == id).firstOrNull;
+    recorder.add('rx', {
+      'from': id == null ? null : _short(id),
+      'hops': hops,
+      if (isTracker) 'tracker': true,
+      if (record != null) ...{
+        'members': record.nodeCount,
+        'sum': record.memberChecksum,
+        'same': status?.list == V2List.same,
+        if (status?.direct != null) 'direct': _shorts(status!.direct!),
+        'metres': {
+          if (id != null)
+            for (final e in _topologyStrategy.metresFrom(id).entries)
+              _short(e.key): e.value.round(),
+        },
+      },
+    });
+  }
+
+  void _recordApplied(ForwardingDecision d, String trigger, {String? error}) {
+    if (!recorder.isRecording) return;
+    final roles = _roles(d);
+    final repeat = roles.repeat;
+    recorder.add('fwd', {
+      'strategy': d.strategyMode,
+      'max': d.maxHops,
+      'repeat': repeat == null ? 'all' : _shorts(repeat),
+      'backup': {
+        for (final e in roles.backup.entries) _short(e.key): _shorts(e.value),
+      },
+      if (d.backup != null) 'backupOk': _backupListAccepted,
+      'why': d.reason,
+      'trigger': trigger,
+      if (error != null) 'error': error,
+    });
+  }
+
   ForwardingPolicyService({
     required SettingsService settings,
     required ConnectionViewModel connectionViewModel,
@@ -135,7 +253,9 @@ class ForwardingPolicyService extends ChangeNotifier {
     required PeerDirectory peerDirectory,
     required MessageRepository messageRepository,
     required AppDatabase database,
-  })  : _settings = settings,
+    ForwardingRecorder? recorder,
+  })  : recorder = recorder ?? ForwardingRecorder(),
+        _settings = settings,
         _connectionViewModel = connectionViewModel,
         _contactsDao = contactsDao,
         _peers = peerDirectory,
@@ -183,6 +303,12 @@ class ForwardingPolicyService extends ChangeNotifier {
 
   void _onTelemetryEvent(TelemetryEvent event) {
     _resolveStrategy().onTelemetry(event);
+    final key = event.radioPublicKey;
+    _recordReceived(
+      key == null ? null : _upperHex(key).substring(0, 12).toLowerCase(),
+      event.pathLen,
+      isTracker: event.telemetry.isAutonomousDevice,
+    );
     _notifyIfRecordChanged();
     if (_shouldRun) {
       unawaited(_applyPolicyIfNeeded(trigger: 'telemetry'));
@@ -191,6 +317,8 @@ class ForwardingPolicyService extends ChangeNotifier {
 
   void _onTopologyEvent(TopologyEvent event) {
     _resolveStrategy().onTopology(event);
+    _recordReceived(event.senderPubKeyHex, event.pathLen,
+        record: event.message);
     _notifyIfRecordChanged();
     if (_shouldRun) {
       unawaited(_applyPolicyIfNeeded(trigger: 'topology'));
@@ -333,6 +461,7 @@ class ForwardingPolicyService extends ChangeNotifier {
     _lastAppliedTrigger = null;
     _lastAppliedAt = null;
     _lastPolicyError = null;
+    _lastApplied = null;
     _lastAppliedStrategy = ForwardingAlgorithmMode.forwardingV1;
     _resolveStrategy().reset();
     notifyListeners();
@@ -425,6 +554,7 @@ class ForwardingPolicyService extends ChangeNotifier {
     final maxHopsOk = await _connectionViewModel.setMaxHops(decision.maxHops);
     if (!maxHopsOk) {
       _lastPolicyError = 'Failed to set max hops';
+      _recordApplied(decision, trigger, error: _lastPolicyError);
       notifyListeners();
       debugPrint('[ForwardingPolicy] ❌ Failed to set max hops');
       return;
@@ -442,6 +572,7 @@ class ForwardingPolicyService extends ChangeNotifier {
         await _connectionViewModel.setForwardList(decision.prefixes);
     if (!forwardListOk) {
       _lastPolicyError = 'Failed to set forward list';
+      _recordApplied(decision, trigger, error: _lastPolicyError);
       notifyListeners();
       debugPrint('[ForwardingPolicy] ❌ Failed to set forward list');
       return;
@@ -454,7 +585,9 @@ class ForwardingPolicyService extends ChangeNotifier {
     _lastAppliedTrigger = trigger;
     _lastAppliedStrategy = decision.strategyMode;
     _lastAppliedAt = now;
+    _lastApplied = decision;
     _lastPolicyError = null;
+    _recordApplied(decision, trigger);
     notifyListeners();
 
     debugPrint(

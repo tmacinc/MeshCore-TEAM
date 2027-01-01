@@ -115,6 +115,19 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
   void onSent(double latitude, double longitude) =>
       _v2.sent(latitude, longitude);
 
+  /// For the diagnostics; empty while the radio's key isn't known.
+  List<V2MemberStatus> get status {
+    final me = _me;
+    return me == null ? const [] : _v2.status(now(), me, interval());
+  }
+
+  (List<String>, Set<String>)? get lastSent => _v2.lastSent;
+
+  Map<String, double> metresFrom(String id) {
+    final me = _me;
+    return me == null ? const {} : _v2.metresFrom(id, me);
+  }
+
   @override
   void reset() {
     _v2 = ForwardingV2();

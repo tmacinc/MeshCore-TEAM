@@ -77,6 +77,44 @@ class V2Decision {
       {this.fallback = false});
 }
 
+/// Which member list someone's #T: refers to.
+enum V2List { same, differs, none, tracker }
+
+/// What is known about one person, for the diagnostics.
+class V2MemberStatus {
+  final String id;
+  final bool isMe;
+
+  /// Heard within the last 10 intervals, so part of the member list.
+  final bool isMember;
+  final V2List list;
+
+  /// Whom this phone says it receives directly; null if that can't be read.
+  final Set<String>? direct;
+
+  /// Location updates received directly, received repeated, and not received.
+  final int heardDirect, heardRepeated, missed;
+  final int? hops;
+
+  /// Distance from this phone, by the positions last sent.
+  final double? metres;
+  final Duration? age;
+
+  const V2MemberStatus({
+    required this.id,
+    required this.list,
+    this.isMe = false,
+    this.isMember = true,
+    this.direct,
+    this.heardDirect = 0,
+    this.heardRepeated = 0,
+    this.missed = 0,
+    this.hops,
+    this.metres,
+    this.age,
+  });
+}
+
 /// Forwarding V2: for every sender, a phone that doesn't receive it directly
 /// gets a forwarder, and a backup that waits. Both are its physically closest
 /// direct neighbours. Every phone works that out for itself from the #T:
@@ -109,6 +147,9 @@ class ForwardingV2 {
   final Map<String, DateTime> _linger = {};
   final Set<String> _noRoute = {};
 
+  /// Updates received directly, received repeated and missed; only for [status].
+  final Map<String, (int, int, int)> _counts = {};
+
   List<String>? _outgoingMembers;
   Set<String> _outgoingDirect = const {};
   V2Record? _mine;
@@ -138,9 +179,10 @@ class ForwardingV2 {
   /// Updates missed since the last one. One counts once it is half an
   /// interval late.
   int _missed(DateTime now, String m, Duration interval) =>
-      (_intervals(now.difference(_last[m]!), interval) - 0.5)
-          .floor()
-          .clamp(0, _window);
+      math.min(_allMissed(now, m, interval), _window);
+
+  int _allMissed(DateTime now, String m, Duration interval) => math.max(
+      0, (_intervals(now.difference(_last[m]!), interval) - 0.5).floor());
 
   List<bool> _lastFive(List<bool> outcomes) => outcomes.length <= _window
       ? outcomes
@@ -174,6 +216,12 @@ class ForwardingV2 {
   }) {
     final direct = pathLen == 0;
     final last = _last[peer];
+    final (heardDirect, heardRepeated, missed) = _counts[peer] ?? (0, 0, 0);
+    _counts[peer] = (
+      heardDirect + (direct ? 1 : 0),
+      heardRepeated + (direct ? 0 : 1),
+      missed + (last == null ? 0 : _allMissed(now, peer, interval)),
+    );
     final List<bool> before;
     if (last != null &&
         _intervals(now.difference(last), interval) <= _memberFor) {
@@ -221,6 +269,60 @@ class ForwardingV2 {
       checksum: V2Record.checksumOf(members),
     );
     _mineDirect = _outgoingDirect;
+    lastSent = (members, _outgoingDirect);
+  }
+
+  /// Member list and direct ones in this phone's last #T:.
+  (List<String>, Set<String>)? lastSent;
+
+  // --- Diagnostics. They only read, so looking doesn't change a decision.
+
+  /// This phone first, then everyone heard so far, by key.
+  List<V2MemberStatus> status(DateTime now, String me, Duration interval) {
+    final members = this.members(now, me, interval);
+    final metres = metresFrom(me, me);
+    return [
+      V2MemberStatus(id: me, isMe: true, list: V2List.same, direct: direct),
+      for (final m in _last.keys.toList()..sort())
+        () {
+          final record = _records[m]?.$2;
+          final flags = record?.directOf(members);
+          final (heardDirect, heardRepeated, missed) = _counts[m]!;
+          return V2MemberStatus(
+            id: m,
+            isMember: members.contains(m),
+            list: _trackers.contains(m)
+                ? V2List.tracker
+                : record == null
+                    ? V2List.none
+                    : flags == null
+                        ? V2List.differs
+                        : V2List.same,
+            direct: _trackers.contains(m) ? null : flags,
+            heardDirect: heardDirect,
+            heardRepeated: heardRepeated,
+            missed: missed + _allMissed(now, m, interval),
+            hops: _path[m],
+            metres: metres[m],
+            age: now.difference(_last[m]!),
+          );
+        }(),
+    ];
+  }
+
+  /// Distance from [id] to every other phone, by the positions last sent.
+  Map<String, double> metresFrom(String id, String me) {
+    final positions = {
+      if (_mine != null) me: _mine!,
+      for (final e in _records.entries)
+        if (e.value.$2 != null) e.key: e.value.$2!,
+    };
+    final from = positions[id];
+    return {
+      if (from != null)
+        for (final e in positions.entries)
+          if (e.key != id) e.key: _metres(from, e.value),
+    };
   }
 
   // --- 3.5 and 3.7: is the information complete, and what to tell the radio

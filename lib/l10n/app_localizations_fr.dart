@@ -2280,4 +2280,120 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get trackerReadFailed =>
       'Impossible de lire les réglages du traceur depuis la radio.';
+
+  @override
+  String get fwdV2Diagnostics => 'Diagnostic du relais V2';
+
+  @override
+  String fwdV2You(String name) {
+    return '$name (vous)';
+  }
+
+  @override
+  String get fwdV2ThisPhone => 'Ce téléphone';
+
+  @override
+  String get fwdV2NotInUse =>
+      'Le relais V2 n\'est pas utilisé. Sélectionnez Topologie #T sur la page Débogage du relais et connectez une radio.';
+
+  @override
+  String get fwdV2NothingSent =>
+      'La radio n\'a pas encore reçu d\'instructions sur ce qu\'elle doit répéter.';
+
+  @override
+  String get fwdV2Off => 'Le relais est désactivé';
+
+  @override
+  String get fwdV2RepeatsEveryone => 'Répète : tout le monde';
+
+  @override
+  String get fwdV2RepeatsNobody => 'Répète : personne';
+
+  @override
+  String fwdV2Repeats(String names) {
+    return 'Répète : $names';
+  }
+
+  @override
+  String fwdV2BacksUp(String sender, String forwarders) {
+    return 'En réserve pour $sender, derrière $forwarders';
+  }
+
+  @override
+  String get fwdV2BackupRefused =>
+      'La radio n\'a pas accepté la liste de réserve.';
+
+  @override
+  String fwdV2Reason(String reason) {
+    return 'Raison : $reason';
+  }
+
+  @override
+  String get fwdV2WhoHearsWhom => 'Qui reçoit qui directement';
+
+  @override
+  String get fwdV2Legend =>
+      'Chaque ligne est un téléphone. ✓ reçu directement, · pas directement, ? inconnu';
+
+  @override
+  String get fwdV2Age => 'Âge';
+
+  @override
+  String get fwdV2List => 'Liste des membres';
+
+  @override
+  String get fwdV2ListSame => 'identique';
+
+  @override
+  String get fwdV2ListDiffers => 'différente';
+
+  @override
+  String get fwdV2ListNone => 'aucune';
+
+  @override
+  String get fwdV2ListTracker => 'traceur';
+
+  @override
+  String get fwdV2People => 'Personnes';
+
+  @override
+  String get fwdV2Key => 'Clé';
+
+  @override
+  String get fwdV2Direct => 'Directs';
+
+  @override
+  String get fwdV2Repeated => 'Répétés';
+
+  @override
+  String get fwdV2Missed => 'Manqués';
+
+  @override
+  String get fwdV2Hops => 'Sauts';
+
+  @override
+  String get fwdV2Distance => 'Distance';
+
+  @override
+  String get fwdV2LastHeard => 'Dernière réception';
+
+  @override
+  String get fwdV2Recording => 'Enregistrement';
+
+  @override
+  String get fwdV2RecordingOff => 'Désactivé';
+
+  @override
+  String fwdV2RecordingLines(int lines) {
+    return 'Activé : $lines lignes';
+  }
+
+  @override
+  String get fwdV2RecordingAbout =>
+      'Enregistre dans un fichier sur ce téléphone ce qui est envoyé, reçu et décidé. Sans noms ni positions, mais avec les distances.';
+
+  @override
+  String fwdV2ShareRecordings(int count) {
+    return 'Partager les enregistrements ($count)';
+  }
 }

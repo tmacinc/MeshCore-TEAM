@@ -2250,4 +2250,119 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get trackerReadFailed =>
       'Couldn\'t read the tracker settings from the radio.';
+
+  @override
+  String get fwdV2Diagnostics => 'Forwarding V2 diagnostics';
+
+  @override
+  String fwdV2You(String name) {
+    return '$name (you)';
+  }
+
+  @override
+  String get fwdV2ThisPhone => 'This phone';
+
+  @override
+  String get fwdV2NotInUse =>
+      'Forwarding V2 isn\'t in use. Select Topology #T on the Forwarding Debug page and connect a radio.';
+
+  @override
+  String get fwdV2NothingSent =>
+      'The radio hasn\'t been told what to repeat yet.';
+
+  @override
+  String get fwdV2Off => 'Forwarding is off';
+
+  @override
+  String get fwdV2RepeatsEveryone => 'Repeats: everyone';
+
+  @override
+  String get fwdV2RepeatsNobody => 'Repeats: nobody';
+
+  @override
+  String fwdV2Repeats(String names) {
+    return 'Repeats: $names';
+  }
+
+  @override
+  String fwdV2BacksUp(String sender, String forwarders) {
+    return 'Backs up $sender, behind $forwarders';
+  }
+
+  @override
+  String get fwdV2BackupRefused => 'The radio didn\'t accept the backup list.';
+
+  @override
+  String fwdV2Reason(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String get fwdV2WhoHearsWhom => 'Who hears whom directly';
+
+  @override
+  String get fwdV2Legend =>
+      'Each row is one phone. ✓ received directly, · not directly, ? unknown';
+
+  @override
+  String get fwdV2Age => 'Age';
+
+  @override
+  String get fwdV2List => 'Member list';
+
+  @override
+  String get fwdV2ListSame => 'same';
+
+  @override
+  String get fwdV2ListDiffers => 'differs';
+
+  @override
+  String get fwdV2ListNone => 'none';
+
+  @override
+  String get fwdV2ListTracker => 'tracker';
+
+  @override
+  String get fwdV2People => 'People';
+
+  @override
+  String get fwdV2Key => 'Key';
+
+  @override
+  String get fwdV2Direct => 'Direct';
+
+  @override
+  String get fwdV2Repeated => 'Repeated';
+
+  @override
+  String get fwdV2Missed => 'Missed';
+
+  @override
+  String get fwdV2Hops => 'Hops';
+
+  @override
+  String get fwdV2Distance => 'Distance';
+
+  @override
+  String get fwdV2LastHeard => 'Last heard';
+
+  @override
+  String get fwdV2Recording => 'Recording';
+
+  @override
+  String get fwdV2RecordingOff => 'Off';
+
+  @override
+  String fwdV2RecordingLines(int lines) {
+    return 'On: $lines lines';
+  }
+
+  @override
+  String get fwdV2RecordingAbout =>
+      'Saves what is sent, received and decided to a file on this phone. No names or positions, but it does include distances.';
+
+  @override
+  String fwdV2ShareRecordings(int count) {
+    return 'Share recordings ($count)';
+  }
 }

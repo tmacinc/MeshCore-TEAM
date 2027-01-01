@@ -12,6 +12,7 @@ import 'package:meshcore_team/models/team_map_visibility.dart';
 import 'package:meshcore_team/services/peer_directory.dart';
 import '../l10n/app_localizations.dart';
 import 'package:meshcore_team/models/app_settings.dart';
+import 'package:meshcore_team/screens/forwarding_v2_screen.dart';
 import 'package:meshcore_team/services/forwarding_policy_service.dart';
 import 'package:meshcore_team/services/settings_service.dart';
 import 'package:meshcore_team/viewmodels/connection_viewmodel.dart';
@@ -50,6 +51,14 @@ class _ForwardingDebugScreenState extends State<ForwardingDebugScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.forwardingDebug),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.grid_on),
+            tooltip: l10n.fwdV2Diagnostics,
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const ForwardingV2Screen())),
+          ),
+        ],
       ),
       body: StreamBuilder<List<ChannelData>>(
         stream: channelsStream,

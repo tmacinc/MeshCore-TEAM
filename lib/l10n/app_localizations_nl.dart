@@ -2270,4 +2270,120 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get trackerReadFailed =>
       'Kan de trackerinstellingen niet van de radio lezen.';
+
+  @override
+  String get fwdV2Diagnostics => 'Diagnose doorsturen V2';
+
+  @override
+  String fwdV2You(String name) {
+    return '$name (jij)';
+  }
+
+  @override
+  String get fwdV2ThisPhone => 'Deze telefoon';
+
+  @override
+  String get fwdV2NotInUse =>
+      'Doorsturen V2 is niet in gebruik. Kies Topologie #T op de pagina Doorsturen debuggen en verbind een radio.';
+
+  @override
+  String get fwdV2NothingSent =>
+      'De radio heeft nog niet te horen gekregen wat hij moet herhalen.';
+
+  @override
+  String get fwdV2Off => 'Doorsturen staat uit';
+
+  @override
+  String get fwdV2RepeatsEveryone => 'Herhaalt: iedereen';
+
+  @override
+  String get fwdV2RepeatsNobody => 'Herhaalt: niemand';
+
+  @override
+  String fwdV2Repeats(String names) {
+    return 'Herhaalt: $names';
+  }
+
+  @override
+  String fwdV2BacksUp(String sender, String forwarders) {
+    return 'Reserve voor $sender, achter $forwarders';
+  }
+
+  @override
+  String get fwdV2BackupRefused =>
+      'De radio heeft de reservelijst niet geaccepteerd.';
+
+  @override
+  String fwdV2Reason(String reason) {
+    return 'Reden: $reason';
+  }
+
+  @override
+  String get fwdV2WhoHearsWhom => 'Wie ontvangt wie rechtstreeks';
+
+  @override
+  String get fwdV2Legend =>
+      'Elke rij is één telefoon. ✓ rechtstreeks ontvangen, · niet rechtstreeks, ? onbekend';
+
+  @override
+  String get fwdV2Age => 'Leeftijd';
+
+  @override
+  String get fwdV2List => 'Ledenlijst';
+
+  @override
+  String get fwdV2ListSame => 'gelijk';
+
+  @override
+  String get fwdV2ListDiffers => 'afwijkend';
+
+  @override
+  String get fwdV2ListNone => 'geen';
+
+  @override
+  String get fwdV2ListTracker => 'tracker';
+
+  @override
+  String get fwdV2People => 'Personen';
+
+  @override
+  String get fwdV2Key => 'Sleutel';
+
+  @override
+  String get fwdV2Direct => 'Rechtstreeks';
+
+  @override
+  String get fwdV2Repeated => 'Herhaald';
+
+  @override
+  String get fwdV2Missed => 'Gemist';
+
+  @override
+  String get fwdV2Hops => 'Hops';
+
+  @override
+  String get fwdV2Distance => 'Afstand';
+
+  @override
+  String get fwdV2LastHeard => 'Laatst gehoord';
+
+  @override
+  String get fwdV2Recording => 'Opname';
+
+  @override
+  String get fwdV2RecordingOff => 'Uit';
+
+  @override
+  String fwdV2RecordingLines(int lines) {
+    return 'Aan: $lines regels';
+  }
+
+  @override
+  String get fwdV2RecordingAbout =>
+      'Slaat in een bestand op deze telefoon op wat er wordt verzonden, ontvangen en besloten. Zonder namen of posities, maar met afstanden.';
+
+  @override
+  String fwdV2ShareRecordings(int count) {
+    return 'Opnamen delen ($count)';
+  }
 }

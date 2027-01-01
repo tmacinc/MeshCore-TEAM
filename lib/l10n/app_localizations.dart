@@ -3809,6 +3809,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t read the tracker settings from the radio.'**
   String get trackerReadFailed;
+
+  /// No description provided for @fwdV2Diagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarding V2 diagnostics'**
+  String get fwdV2Diagnostics;
+
+  /// No description provided for @fwdV2You.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (you)'**
+  String fwdV2You(String name);
+
+  /// No description provided for @fwdV2ThisPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone'**
+  String get fwdV2ThisPhone;
+
+  /// No description provided for @fwdV2NotInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarding V2 isn\'t in use. Select Topology #T on the Forwarding Debug page and connect a radio.'**
+  String get fwdV2NotInUse;
+
+  /// No description provided for @fwdV2NothingSent.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio hasn\'t been told what to repeat yet.'**
+  String get fwdV2NothingSent;
+
+  /// No description provided for @fwdV2Off.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarding is off'**
+  String get fwdV2Off;
+
+  /// No description provided for @fwdV2RepeatsEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats: everyone'**
+  String get fwdV2RepeatsEveryone;
+
+  /// No description provided for @fwdV2RepeatsNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats: nobody'**
+  String get fwdV2RepeatsNobody;
+
+  /// No description provided for @fwdV2Repeats.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats: {names}'**
+  String fwdV2Repeats(String names);
+
+  /// No description provided for @fwdV2BacksUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Backs up {sender}, behind {forwarders}'**
+  String fwdV2BacksUp(String sender, String forwarders);
+
+  /// No description provided for @fwdV2BackupRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio didn\'t accept the backup list.'**
+  String get fwdV2BackupRefused;
+
+  /// No description provided for @fwdV2Reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String fwdV2Reason(String reason);
+
+  /// No description provided for @fwdV2WhoHearsWhom.
+  ///
+  /// In en, this message translates to:
+  /// **'Who hears whom directly'**
+  String get fwdV2WhoHearsWhom;
+
+  /// No description provided for @fwdV2Legend.
+  ///
+  /// In en, this message translates to:
+  /// **'Each row is one phone. ✓ received directly, · not directly, ? unknown'**
+  String get fwdV2Legend;
+
+  /// No description provided for @fwdV2Age.
+  ///
+  /// In en, this message translates to:
+  /// **'Age'**
+  String get fwdV2Age;
+
+  /// No description provided for @fwdV2List.
+  ///
+  /// In en, this message translates to:
+  /// **'Member list'**
+  String get fwdV2List;
+
+  /// No description provided for @fwdV2ListSame.
+  ///
+  /// In en, this message translates to:
+  /// **'same'**
+  String get fwdV2ListSame;
+
+  /// No description provided for @fwdV2ListDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'differs'**
+  String get fwdV2ListDiffers;
+
+  /// No description provided for @fwdV2ListNone.
+  ///
+  /// In en, this message translates to:
+  /// **'none'**
+  String get fwdV2ListNone;
+
+  /// No description provided for @fwdV2ListTracker.
+  ///
+  /// In en, this message translates to:
+  /// **'tracker'**
+  String get fwdV2ListTracker;
+
+  /// No description provided for @fwdV2People.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get fwdV2People;
+
+  /// No description provided for @fwdV2Key.
+  ///
+  /// In en, this message translates to:
+  /// **'Key'**
+  String get fwdV2Key;
+
+  /// No description provided for @fwdV2Direct.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get fwdV2Direct;
+
+  /// No description provided for @fwdV2Repeated.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeated'**
+  String get fwdV2Repeated;
+
+  /// No description provided for @fwdV2Missed.
+  ///
+  /// In en, this message translates to:
+  /// **'Missed'**
+  String get fwdV2Missed;
+
+  /// No description provided for @fwdV2Hops.
+  ///
+  /// In en, this message translates to:
+  /// **'Hops'**
+  String get fwdV2Hops;
+
+  /// No description provided for @fwdV2Distance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get fwdV2Distance;
+
+  /// No description provided for @fwdV2LastHeard.
+  ///
+  /// In en, this message translates to:
+  /// **'Last heard'**
+  String get fwdV2LastHeard;
+
+  /// No description provided for @fwdV2Recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get fwdV2Recording;
+
+  /// No description provided for @fwdV2RecordingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get fwdV2RecordingOff;
+
+  /// No description provided for @fwdV2RecordingLines.
+  ///
+  /// In en, this message translates to:
+  /// **'On: {lines} lines'**
+  String fwdV2RecordingLines(int lines);
+
+  /// No description provided for @fwdV2RecordingAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves what is sent, received and decided to a file on this phone. No names or positions, but it does include distances.'**
+  String get fwdV2RecordingAbout;
+
+  /// No description provided for @fwdV2ShareRecordings.
+  ///
+  /// In en, this message translates to:
+  /// **'Share recordings ({count})'**
+  String fwdV2ShareRecordings(int count);
 }
 
 class _AppLocalizationsDelegate
