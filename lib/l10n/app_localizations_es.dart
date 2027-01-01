@@ -2396,4 +2396,49 @@ class AppLocalizationsEs extends AppLocalizations {
   String fwdV2ShareRecordings(int count) {
     return 'Compartir grabaciones ($count)';
   }
+
+  @override
+  String get fwdV2Slots => 'Turnos de envío';
+
+  @override
+  String get fwdV2Slot => 'Turno';
+
+  @override
+  String get fwdV2SlotTime => 'Hora';
+
+  @override
+  String get fwdV2SlotSource => 'Conocido por';
+
+  @override
+  String get fwdV2SlotAnnounced => 'anunciado';
+
+  @override
+  String get fwdV2SlotObserved => 'horas de envío';
+
+  @override
+  String get fwdV2SlotSeenOnce => 'visto una vez';
+
+  @override
+  String get fwdV2UseSlots => 'Enviar en turnos fijos';
+
+  @override
+  String get fwdV2UseTurns => 'Repetir por orden';
+
+  @override
+  String get fwdV2TurnsRefused =>
+      'La radio no aceptó el orden de las repeticiones.';
+
+  @override
+  String fwdV2SendsEvery(String seconds) {
+    return 'Envía cada $seconds s';
+  }
+
+  @override
+  String get fwdV2NoSlotYet =>
+      'Aún sin turno: se elige unos 20 a 30 segundos después de conectar.';
+
+  @override
+  String fwdV2IntervalNote(String seconds) {
+    return 'El reenvío V2 solo funciona con 30, 60, 120 o 180 segundos. Los demás valores pasan al siguiente superior: cada $seconds segundos.';
+  }
 }

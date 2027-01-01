@@ -1519,5 +1519,20 @@
   "@fwdV2RecordingLines": {"placeholders": {"lines": {"type": "int"}}},
   "fwdV2RecordingAbout": "Saves what is sent, received and decided to a file on this phone. No names or positions, but it does include distances.",
   "fwdV2ShareRecordings": "Share recordings ({count})",
-  "@fwdV2ShareRecordings": {"placeholders": {"count": {"type": "int"}}}
+  "@fwdV2ShareRecordings": {"placeholders": {"count": {"type": "int"}}},
+  "fwdV2Slots": "Sending slots",
+  "fwdV2Slot": "Slot",
+  "fwdV2SlotTime": "Time",
+  "fwdV2SlotSource": "Known from",
+  "fwdV2SlotAnnounced": "announced",
+  "fwdV2SlotObserved": "sending times",
+  "fwdV2SlotSeenOnce": "seen once",
+  "fwdV2UseSlots": "Send in slots",
+  "fwdV2UseTurns": "Repeat in turns",
+  "fwdV2TurnsRefused": "The radio didn't accept the order of repeats.",
+  "fwdV2SendsEvery": "Sends every {seconds} s",
+  "@fwdV2SendsEvery": {"placeholders": {"seconds": {"type": "String"}}},
+  "fwdV2NoSlotYet": "No slot yet: it is chosen about 20 to 30 seconds after connecting.",
+  "fwdV2IntervalNote": "Forwarding V2 only works with 30, 60, 120 or 180 seconds. Other values are set to the next one up: every {seconds} seconds.",
+  "@fwdV2IntervalNote": {"placeholders": {"seconds": {"type": "String"}}}
 }

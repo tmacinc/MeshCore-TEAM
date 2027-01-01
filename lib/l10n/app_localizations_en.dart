@@ -2365,4 +2365,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String fwdV2ShareRecordings(int count) {
     return 'Share recordings ($count)';
   }
+
+  @override
+  String get fwdV2Slots => 'Sending slots';
+
+  @override
+  String get fwdV2Slot => 'Slot';
+
+  @override
+  String get fwdV2SlotTime => 'Time';
+
+  @override
+  String get fwdV2SlotSource => 'Known from';
+
+  @override
+  String get fwdV2SlotAnnounced => 'announced';
+
+  @override
+  String get fwdV2SlotObserved => 'sending times';
+
+  @override
+  String get fwdV2SlotSeenOnce => 'seen once';
+
+  @override
+  String get fwdV2UseSlots => 'Send in slots';
+
+  @override
+  String get fwdV2UseTurns => 'Repeat in turns';
+
+  @override
+  String get fwdV2TurnsRefused =>
+      'The radio didn\'t accept the order of repeats.';
+
+  @override
+  String fwdV2SendsEvery(String seconds) {
+    return 'Sends every $seconds s';
+  }
+
+  @override
+  String get fwdV2NoSlotYet =>
+      'No slot yet: it is chosen about 20 to 30 seconds after connecting.';
+
+  @override
+  String fwdV2IntervalNote(String seconds) {
+    return 'Forwarding V2 only works with 30, 60, 120 or 180 seconds. Other values are set to the next one up: every $seconds seconds.';
+  }
 }

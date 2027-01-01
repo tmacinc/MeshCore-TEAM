@@ -22,6 +22,7 @@ import 'package:meshcore_team/database/daos/contacts_dao.dart';
 import 'package:meshcore_team/repositories/contact_repository.dart';
 import 'package:meshcore_team/services/message_notification_service.dart';
 import 'package:meshcore_team/services/settings_service.dart';
+import 'package:meshcore_team/models/capability_event.dart';
 import 'package:meshcore_team/models/capability_message.dart';
 import 'package:meshcore_team/models/telemetry_message.dart';
 import 'package:meshcore_team/models/waypoint.dart' as waypoint_model;
@@ -114,6 +115,12 @@ class MessageRepository {
 
   /// Stream of `#CAP:R:` advert requests heard on a team channel. The
   /// capability publisher answers the ones aimed at this radio.
+  final StreamController<CapabilityEvent> _capabilityController =
+      StreamController<CapabilityEvent>.broadcast();
+
+  /// #CAP: messages received on the tracking channel.
+  Stream<CapabilityEvent> get capabilityStream => _capabilityController.stream;
+
   Stream<CapabilityRequest> get capabilityRequestStream =>
       _capabilityRequestController.stream;
 
@@ -806,6 +813,7 @@ class MessageRepository {
           content: messageContent,
           pathLen: response.pathLength,
           receivedChannelIdx: response.channelIndex,
+          sentAt: response.timestamp,
         );
         return;
       }
@@ -825,6 +833,7 @@ class MessageRepository {
           content: messageContent,
           pathLen: response.pathLength,
           receivedChannelIdx: response.channelIndex,
+          sentAt: response.timestamp,
         );
         return;
       }
@@ -1409,6 +1418,18 @@ class MessageRepository {
 
     final outcome = await _peers.recordCapability(sender.resolution.peer, msg);
     debugPrint('[Capability] ✅ Stored capability for "$senderName": $msg');
+    if (_isTrackingChannel(sender.channel)) {
+      final key = sender.resolution.peer.radioPublicKey;
+      _capabilityController.add(CapabilityEvent(
+        senderName: senderName,
+        senderPubKeyHex: msg.radioKeyPrefix ??
+            (key == null
+                ? null
+                : _bytesToHex(Uint8List.fromList(key.take(6).toList()))),
+        message: msg,
+        receivedAt: DateTime.now(),
+      ));
+    }
 
     if (outcome.keyMismatch && _isTrackingChannel(sender.channel)) {
       // Same name, different radio: our own advert wouldn't help them, so ask
@@ -1513,6 +1534,7 @@ class MessageRepository {
     required String content,
     required int pathLen,
     required int receivedChannelIdx,
+    required int sentAt,
   }) async {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
 
@@ -1546,6 +1568,7 @@ class MessageRepository {
       telemetry: telemetry,
       pathLen: pathLen,
       receivedAt: DateTime.fromMillisecondsSinceEpoch(nowMs),
+      sentAt: sentAt,
     ));
 
     if (contact != null) {
@@ -2043,6 +2066,7 @@ class MessageRepository {
     required String content,
     required int pathLen,
     required int receivedChannelIdx,
+    required int sentAt,
   }) async {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
 
@@ -2076,6 +2100,7 @@ class MessageRepository {
       message: msg,
       pathLen: pathLen,
       receivedAt: DateTime.fromMillisecondsSinceEpoch(nowMs),
+      sentAt: sentAt,
     ));
 
     if (contact != null) {
@@ -2337,6 +2362,7 @@ class MessageRepository {
     _telemetryStreamController.close();
     _topologyStreamController.close();
     _capabilityRequestController.close();
+    _capabilityController.close();
   }
 }
 

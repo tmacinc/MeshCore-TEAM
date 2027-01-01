@@ -4007,6 +4007,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share recordings ({count})'**
   String fwdV2ShareRecordings(int count);
+
+  /// No description provided for @fwdV2Slots.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending slots'**
+  String get fwdV2Slots;
+
+  /// No description provided for @fwdV2Slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Slot'**
+  String get fwdV2Slot;
+
+  /// No description provided for @fwdV2SlotTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get fwdV2SlotTime;
+
+  /// No description provided for @fwdV2SlotSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Known from'**
+  String get fwdV2SlotSource;
+
+  /// No description provided for @fwdV2SlotAnnounced.
+  ///
+  /// In en, this message translates to:
+  /// **'announced'**
+  String get fwdV2SlotAnnounced;
+
+  /// No description provided for @fwdV2SlotObserved.
+  ///
+  /// In en, this message translates to:
+  /// **'sending times'**
+  String get fwdV2SlotObserved;
+
+  /// No description provided for @fwdV2SlotSeenOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'seen once'**
+  String get fwdV2SlotSeenOnce;
+
+  /// No description provided for @fwdV2UseSlots.
+  ///
+  /// In en, this message translates to:
+  /// **'Send in slots'**
+  String get fwdV2UseSlots;
+
+  /// No description provided for @fwdV2UseTurns.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat in turns'**
+  String get fwdV2UseTurns;
+
+  /// No description provided for @fwdV2TurnsRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio didn\'t accept the order of repeats.'**
+  String get fwdV2TurnsRefused;
+
+  /// No description provided for @fwdV2SendsEvery.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends every {seconds} s'**
+  String fwdV2SendsEvery(String seconds);
+
+  /// No description provided for @fwdV2NoSlotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No slot yet: it is chosen about 20 to 30 seconds after connecting.'**
+  String get fwdV2NoSlotYet;
+
+  /// No description provided for @fwdV2IntervalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarding V2 only works with 30, 60, 120 or 180 seconds. Other values are set to the next one up: every {seconds} seconds.'**
+  String fwdV2IntervalNote(String seconds);
 }
 
 class _AppLocalizationsDelegate

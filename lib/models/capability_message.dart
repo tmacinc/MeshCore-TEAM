@@ -9,7 +9,8 @@ import 'dart:convert';
 ///   v1: `#CAP:1:<flags_hex>`
 ///   v2: `#CAP:2:<flags_hex>:<radio_key_prefix>:<app_id>:<alias>`
 ///
-///   - flags_hex: lower-case 2-char hex byte
+///   - flags_hex: lower-case 2-char hex byte. A phone with a CAP slot puts that
+///     slot in front, as 2 more hex chars; older apps read only the last 2
 ///   - radio_key_prefix: first 6 bytes of the sender's radio public key as 12
 ///     lower-case hex chars, or `-` when the sender has no radio (Team Link)
 ///   - app_id: the sender's app identity (see [AppIdentityService.uploaderId])
@@ -55,6 +56,7 @@ class CapabilityMessage {
   /// Placeholder for a sender whose app identity isn't available.
   static const String noAppId = '-';
 
+  static final RegExp _slotAndFlagsPattern = RegExp(r'^[0-9a-fA-F]{4}$');
   static final RegExp _keyPrefixPattern = RegExp(r'^[0-9a-f]{12}$');
   static final RegExp _appIdPattern = RegExp(r'^[0-9a-f]{16}$');
 
@@ -67,6 +69,9 @@ class CapabilityMessage {
 
   final int version;
   final int flags;
+
+  /// The slot in which the sender sends its location (CAP slots), or null.
+  final int? slot;
 
   /// 12 lower-case hex chars, or null when the sender has no radio or sent v1.
   final String? radioKeyPrefix;
@@ -81,6 +86,7 @@ class CapabilityMessage {
   const CapabilityMessage({
     required this.version,
     required this.flags,
+    this.slot,
     this.radioKeyPrefix,
     this.appId,
     this.alias,
@@ -141,6 +147,9 @@ class CapabilityMessage {
     return CapabilityMessage(
       version: version,
       flags: flags & 0xFF,
+      slot: _slotAndFlagsPattern.hasMatch(parts[1]) && flags >> 8 < 30
+          ? flags >> 8
+          : null,
       radioKeyPrefix: keyPrefix,
       appId: appId,
       alias: _sanitizeAlias(alias),
@@ -152,7 +161,8 @@ class CapabilityMessage {
     final hex = (flags & 0xFF).toRadixString(16).padLeft(2, '0');
     if (version < 2) return '$prefix$version:$hex';
     final keyPrefix = radioKeyPrefix ?? noRadioKeyPrefix;
-    return '$prefix$version:$hex:$keyPrefix:${appId ?? noAppId}:${alias ?? ''}';
+    final slotHex = slot?.toRadixString(16).padLeft(2, '0') ?? '';
+    return '$prefix$version:$slotHex$hex:$keyPrefix:${appId ?? noAppId}:${alias ?? ''}';
   }
 
   /// Build from current connected-firmware capability state.
@@ -164,6 +174,7 @@ class CapabilityMessage {
     bool supportsAutonomous = false,
     bool autonomousEnabled = false,
     bool smartForwardingActive = false,
+    int? slot,
     String? radioKeyPrefix,
     String? appId,
     String? alias,
@@ -176,6 +187,7 @@ class CapabilityMessage {
     return CapabilityMessage(
       version: currentVersion,
       flags: flags,
+      slot: slot,
       radioKeyPrefix: radioKeyPrefix?.toLowerCase(),
       appId: appId != null && _appIdPattern.hasMatch(appId.toLowerCase())
           ? appId.toLowerCase()

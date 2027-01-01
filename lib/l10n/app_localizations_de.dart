@@ -2368,4 +2368,49 @@ class AppLocalizationsDe extends AppLocalizations {
   String fwdV2ShareRecordings(int count) {
     return 'Aufzeichnungen teilen ($count)';
   }
+
+  @override
+  String get fwdV2Slots => 'Sendezeitfenster';
+
+  @override
+  String get fwdV2Slot => 'Fenster';
+
+  @override
+  String get fwdV2SlotTime => 'Zeit';
+
+  @override
+  String get fwdV2SlotSource => 'Bekannt durch';
+
+  @override
+  String get fwdV2SlotAnnounced => 'angekündigt';
+
+  @override
+  String get fwdV2SlotObserved => 'Sendezeiten';
+
+  @override
+  String get fwdV2SlotSeenOnce => 'einmal gesehen';
+
+  @override
+  String get fwdV2UseSlots => 'In Zeitfenstern senden';
+
+  @override
+  String get fwdV2UseTurns => 'Der Reihe nach wiederholen';
+
+  @override
+  String get fwdV2TurnsRefused =>
+      'Das Funkgerät hat die Reihenfolge der Wiederholungen nicht angenommen.';
+
+  @override
+  String fwdV2SendsEvery(String seconds) {
+    return 'Sendet alle $seconds s';
+  }
+
+  @override
+  String get fwdV2NoSlotYet =>
+      'Noch kein Zeitfenster: Es wird etwa 20 bis 30 Sekunden nach dem Verbinden gewählt.';
+
+  @override
+  String fwdV2IntervalNote(String seconds) {
+    return 'Weiterleitung V2 funktioniert nur mit 30, 60, 120 oder 180 Sekunden. Andere Werte werden auf den nächsthöheren gesetzt: alle $seconds Sekunden.';
+  }
 }

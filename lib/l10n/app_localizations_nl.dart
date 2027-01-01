@@ -2386,4 +2386,49 @@ class AppLocalizationsNl extends AppLocalizations {
   String fwdV2ShareRecordings(int count) {
     return 'Opnamen delen ($count)';
   }
+
+  @override
+  String get fwdV2Slots => 'Verzendmomenten';
+
+  @override
+  String get fwdV2Slot => 'Moment';
+
+  @override
+  String get fwdV2SlotTime => 'Tijd';
+
+  @override
+  String get fwdV2SlotSource => 'Bekend door';
+
+  @override
+  String get fwdV2SlotAnnounced => 'aangekondigd';
+
+  @override
+  String get fwdV2SlotObserved => 'verzendtijden';
+
+  @override
+  String get fwdV2SlotSeenOnce => 'één keer gezien';
+
+  @override
+  String get fwdV2UseSlots => 'Op vaste momenten verzenden';
+
+  @override
+  String get fwdV2UseTurns => 'Om de beurt herhalen';
+
+  @override
+  String get fwdV2TurnsRefused =>
+      'De radio heeft de volgorde van de herhalingen niet geaccepteerd.';
+
+  @override
+  String fwdV2SendsEvery(String seconds) {
+    return 'Verzendt elke $seconds s';
+  }
+
+  @override
+  String get fwdV2NoSlotYet =>
+      'Nog geen moment: het wordt ongeveer 20 tot 30 seconden na het verbinden gekozen.';
+
+  @override
+  String fwdV2IntervalNote(String seconds) {
+    return 'Doorsturen V2 werkt alleen met 30, 60, 120 of 180 seconden. Andere waarden gaan naar de eerstvolgende hogere: elke $seconds seconden.';
+  }
 }

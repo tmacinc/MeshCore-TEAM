@@ -71,6 +71,10 @@ class AppSettings {
   final bool smartForwardingEnabled;
   final String forwardingAlgorithmMode;
 
+  /// Parts of forwarding V2 that can be switched off for tests.
+  final bool v2SlotsEnabled;
+  final bool v2TurnsEnabled;
+
   // Background location
   final bool backgroundLocationEnabled;
 
@@ -118,6 +122,8 @@ class AppSettings {
     this.campModeEnabled = false,
     this.smartForwardingEnabled = true,
     this.forwardingAlgorithmMode = ForwardingAlgorithmMode.forwardingV1,
+    this.v2SlotsEnabled = true,
+    this.v2TurnsEnabled = true,
     this.backgroundLocationEnabled = false,
     this.batteryOptimizationRequested = false,
     this.serviceWasRunning = false,
@@ -162,6 +168,8 @@ class AppSettings {
     bool? campModeEnabled,
     bool? smartForwardingEnabled,
     String? forwardingAlgorithmMode,
+    bool? v2SlotsEnabled,
+    bool? v2TurnsEnabled,
     bool? serviceWasRunning,
     bool? backgroundLocationEnabled,
     bool? batteryOptimizationRequested,
@@ -215,6 +223,8 @@ class AppSettings {
           smartForwardingEnabled ?? this.smartForwardingEnabled,
       forwardingAlgorithmMode:
           forwardingAlgorithmMode ?? this.forwardingAlgorithmMode,
+      v2SlotsEnabled: v2SlotsEnabled ?? this.v2SlotsEnabled,
+      v2TurnsEnabled: v2TurnsEnabled ?? this.v2TurnsEnabled,
       backgroundLocationEnabled:
           backgroundLocationEnabled ?? this.backgroundLocationEnabled,
       batteryOptimizationRequested:

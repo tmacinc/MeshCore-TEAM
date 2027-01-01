@@ -14,6 +14,7 @@ import 'package:meshcore_team/models/channel.dart' show ChannelDataKind;
 import 'package:meshcore_team/models/team_map_visibility.dart';
 import 'package:meshcore_team/repositories/message_repository.dart';
 import 'package:meshcore_team/services/app_identity_service.dart';
+import 'package:meshcore_team/services/forwarding_policy_service.dart';
 import 'package:meshcore_team/services/settings_service.dart';
 import 'package:meshcore_team/viewmodels/connection_viewmodel.dart';
 
@@ -27,6 +28,7 @@ import 'package:meshcore_team/viewmodels/connection_viewmodel.dart';
 /// - **Change**: +20 s debounce after anything the message carries changes:
 ///   the alias, the radio name, the flags, the tracking channel, or the
 ///   connection itself. Unrelated notifications don't restart the wait.
+/// - **Slot**: at once when this phone's CAP slot changes (forwarding V2).
 /// - **Periodic**: hourly with jitter, so state can't go stale and members
 ///   who joined between events still learn our alias.
 /// - **Request**: another member asked us to identify ourselves.
@@ -35,6 +37,7 @@ import 'package:meshcore_team/viewmodels/connection_viewmodel.dart';
 class CapabilityPublisher {
   static const Duration _discoveryDelay = Duration(minutes: 2);
   static const Duration _changeDelay = Duration(seconds: 20);
+  static const Duration _slotSpread = Duration(seconds: 10);
   static const Duration _periodicInterval = Duration(minutes: 60);
   static const Duration _periodicJitter = Duration(minutes: 5);
 
@@ -53,6 +56,7 @@ class CapabilityPublisher {
   final ChannelsDao _channelsDao;
   final MessageRepository _messageRepository;
   final AppIdentityService _appIdentity;
+  final ForwardingPolicyService? forwardingPolicy;
 
   final Random _random = Random();
 
@@ -82,6 +86,7 @@ class CapabilityPublisher {
     required ChannelsDao channelsDao,
     required MessageRepository messageRepository,
     required AppIdentityService appIdentity,
+    this.forwardingPolicy,
   })  : _settings = settings,
         _connectionViewModel = connectionViewModel,
         _bleService = bleService,
@@ -96,6 +101,7 @@ class CapabilityPublisher {
 
     _settings.addListener(_onSettingsOrCapabilityChanged);
     _connectionViewModel.addListener(_onSettingsOrCapabilityChanged);
+    forwardingPolicy?.addListener(_onForwardingChanged);
 
     _companionKeySub =
         _settings.currentCompanionPublicKeyStream.listen(_switchCompanion);
@@ -121,6 +127,7 @@ class CapabilityPublisher {
     if (_started) {
       _settings.removeListener(_onSettingsOrCapabilityChanged);
       _connectionViewModel.removeListener(_onSettingsOrCapabilityChanged);
+      forwardingPolicy?.removeListener(_onForwardingChanged);
     }
   }
 
@@ -140,6 +147,21 @@ class CapabilityPublisher {
     _scheduleChangePublish();
   }
 
+  /// The CAP slot last announced. A new one goes out at once: the others go by
+  /// it to keep out of each other's way.
+  int? _announcedSlot;
+
+  void _onForwardingChanged() {
+    final slot = forwardingPolicy?.slot;
+    if (slot != null && _announcedSlot != null && slot != _announcedSlot) {
+      _announcedSlot = slot;
+      unawaited(_publish(trigger: 'slot'));
+    } else if (slot == null) {
+      _announcedSlot = null;
+    }
+    _onSettingsOrCapabilityChanged();
+  }
+
   CapabilityMessage _buildMessage() {
     final caps = _connectionViewModel.deviceCapabilities;
     final appSettings = _settings.settings;
@@ -150,6 +172,7 @@ class CapabilityPublisher {
       smartForwardingActive: appSettings.smartForwardingEnabled &&
           appSettings.campModeEnabled &&
           (caps?.supportsForwarding ?? false),
+      slot: forwardingPolicy?.slot,
       radioKeyPrefix: _selfKeyPrefix(),
       appId: _appId(),
       alias: appSettings.teamAlias,
@@ -174,7 +197,8 @@ class CapabilityPublisher {
     return '${_connectionViewModel.isConnected}|${msg.flags}|'
         '${msg.radioKeyPrefix}|${msg.alias}|'
         '${_connectionViewModel.deviceName}|'
-        '${_settings.settings.telemetryChannelHash}';
+        '${_settings.settings.telemetryChannelHash}|'
+        '${forwardingPolicy?.slotPeriod}';
   }
 
   StreamSubscription<ChannelData?>? _trackingChannelSub;
@@ -249,7 +273,12 @@ class CapabilityPublisher {
   void _scheduleChangePublish() {
     // Debounce: reset on every change within the window.
     _changeTimer?.cancel();
-    _changeTimer = Timer(_changeDelay, () {
+    // The first #CAP picks the CAP slot. Phones turned on together must not
+    // all do that at the same moment.
+    final spread = forwardingPolicy?.slotsInUse == true
+        ? Duration(milliseconds: _random.nextInt(_slotSpread.inMilliseconds))
+        : Duration.zero;
+    _changeTimer = Timer(_changeDelay + spread, () {
       _changeTimer = null;
       _publish(trigger: 'change');
     });
@@ -354,13 +383,15 @@ class CapabilityPublisher {
       return;
     }
 
+    forwardingPolicy?.chooseSlot();
+    _announcedSlot = forwardingPolicy?.slot;
     final msg = _buildMessage();
 
     // Suppress no-op publishes. The alias, radio name and channel are part of
     // the signature: a rename or an alias change has to reach the team even
     // though the flags are unchanged.
     final signature =
-        '${msg.flags}|${msg.radioKeyPrefix}|${msg.alias}|${_connectionViewModel.deviceName}|$channelHash';
+        '${msg.flags}|${msg.slot}|${msg.radioKeyPrefix}|${msg.alias}|${_connectionViewModel.deviceName}|$channelHash';
     if (!force && signature == _lastPublishedSignature) {
       debugPrint(
           '[CapabilityPublisher] ⏭️ Skip publish ($trigger): nothing changed');

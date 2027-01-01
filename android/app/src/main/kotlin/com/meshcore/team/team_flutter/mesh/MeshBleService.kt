@@ -152,6 +152,8 @@ class MeshBleService : Service() {
         private const val extraTelemetryStrategyMode = "telemetryStrategyMode"
         private const val extraTelemetryNeighborBitmap = "telemetryNeighborBitmap"
         private const val extraTelemetryNodeCount = "telemetryNodeCount"
+        private const val extraTelemetrySlot = "telemetrySlot"
+        private const val extraTelemetryTakenSlots = "telemetryTakenSlots"
         private const val extraCompanionLatitude = "companionLatitude"
         private const val extraCompanionLongitude = "companionLongitude"
 
@@ -247,6 +249,8 @@ class MeshBleService : Service() {
             strategyMode: String,
             neighborBitmap: ByteArray?,
             nodeCount: Int,
+            slot: Int?,
+            takenSlots: IntArray?,
         ) {
             val intent = Intent(context, MeshBleService::class.java)
                 .setAction(actionConfigureNativeTelemetry)
@@ -259,6 +263,8 @@ class MeshBleService : Service() {
                 .putExtra(extraTelemetryLocationSource, locationSource)
                 .putExtra(extraTelemetryStrategyMode, strategyMode)
                 .putExtra(extraTelemetryNodeCount, nodeCount)
+                .putExtra(extraTelemetrySlot, slot ?: -1)
+                .putExtra(extraTelemetryTakenSlots, takenSlots)
             if (companionBatteryMilliVolts != null) {
                 intent.putExtra(extraTelemetryCompanionBatteryMilliVolts, companionBatteryMilliVolts)
             }
@@ -421,6 +427,13 @@ class MeshBleService : Service() {
     private var nativeTelemetryNoFixWarnAtMs = 0L
     private var nativeTelemetryStaleWarnAtMs = 0L
     private var nativeTelemetryRunnable: Runnable? = null
+
+    // CAP slots (forwarding V2): the slot to send in, or null for the plain interval.
+    private var nativeTelemetrySlot: Int? = null
+    private var nativeTelemetryTakenSlots: Set<Int> = emptySet()
+    private var slotTurnMs = 0L
+    private var slotRunnable: Runnable? = null
+    private var freeSlotRunnable: Runnable? = null
     private var nativeTelemetryLocationCallback: LocationCallback? = null
     private var telemetryWakeLock: PowerManager.WakeLock? = null
 
@@ -589,6 +602,7 @@ class MeshBleService : Service() {
                 val previousChannelIndex = nativeTelemetryChannelIndex
                 val previousIntervalSeconds = nativeTelemetryIntervalSeconds
                 val previousMinDistanceMeters = nativeTelemetryMinDistanceMeters
+                val previousSlot = nativeTelemetrySlot
 
                 nativeTelemetryEnabled = intent.getBooleanExtra(extraTelemetryEnabled, false)
                 nativeTelemetryChannelIndex = intent.getIntExtra(extraTelemetryChannelIndex, 0)
@@ -606,6 +620,8 @@ class MeshBleService : Service() {
                 nativeTelemetryStrategyMode = intent.getStringExtra(extraTelemetryStrategyMode) ?: "forwardingV1"
                 nativeTelemetryNodeCount = intent.getIntExtra(extraTelemetryNodeCount, 0).coerceIn(0, 255)
                 nativeTelemetryNeighborBitmap = intent.getByteArrayExtra(extraTelemetryNeighborBitmap)
+                nativeTelemetrySlot = intent.getIntExtra(extraTelemetrySlot, -1).takeIf { it >= 0 }
+                nativeTelemetryTakenSlots = intent.getIntArrayExtra(extraTelemetryTakenSlots)?.toSet() ?: emptySet()
 
                 val shouldResetSchedule = nativeTelemetryEnabled && (
                     !previousEnabled ||
@@ -634,9 +650,11 @@ class MeshBleService : Service() {
                         "strategyMode" to nativeTelemetryStrategyMode,
                         "nodeCount" to nativeTelemetryNodeCount,
                         "hasBitmap" to (nativeTelemetryNeighborBitmap != null),
+                        "slot" to nativeTelemetrySlot,
                         "scheduleReset" to shouldResetSchedule,
                     )
                 )
+                if (shouldResetSchedule || previousSlot != nativeTelemetrySlot) stopSlotTimers()
                 refreshNativeTelemetryLoop(reason = "configure")
                 if (isForegroundActive) {
                     refreshForegroundNotification(force = true)
@@ -1598,6 +1616,7 @@ class MeshBleService : Service() {
             // Runs on every config change (not just initial start) so switching
             // between phone and companion starts/stops phone GPS straight away.
             updateNativeLocationUpdates(reason)
+            startSlotTimer()
         } else {
             stopNativeTelemetryLoop(reason)
         }
@@ -1648,7 +1667,52 @@ class MeshBleService : Service() {
         mainHandler.post(nativeTelemetryRunnable!!)
     }
 
+    /** Sends at every turn of this phone's slot, from the next one on. */
+    private fun startSlotTimer() {
+        val slot = nativeTelemetrySlot ?: return
+        if (slotRunnable != null) return
+        val schedule = SlotSchedule(slot, nativeTelemetryIntervalSeconds)
+        val now = System.currentTimeMillis()
+        slotTurnMs = schedule.first(now, if (nativeTelemetryLastSendMs > 0) nativeTelemetryLastSendMs else now)
+        val runnable = object : Runnable {
+            override fun run() {
+                currentTelemetryLocation()?.let { sendIfNotTooSoon(it, "SLOT") }
+                slotTurnMs = schedule.next(System.currentTimeMillis(), slotTurnMs)
+                mainHandler.postDelayed(this, untilSlotMs(slotTurnMs))
+            }
+        }
+        slotRunnable = runnable
+        mainHandler.postDelayed(runnable, untilSlotMs(slotTurnMs))
+    }
+
+    /** An update because of distance waits for the next slot nobody else holds. */
+    private fun waitForFreeSlot(slot: Int) {
+        if (freeSlotRunnable != null) return
+        val turnMs = SlotSchedule(slot, nativeTelemetryIntervalSeconds)
+            .nextFree(System.currentTimeMillis(), nativeTelemetryTakenSlots) ?: return
+        val runnable = Runnable {
+            freeSlotRunnable = null
+            // The regular update may have covered it in the meantime.
+            currentTelemetryLocation()?.let { if (movedMinDistance(it)) sendIfNotTooSoon(it, "DISTANCE") }
+        }
+        freeSlotRunnable = runnable
+        mainHandler.postDelayed(runnable, untilSlotMs(turnMs))
+    }
+
+    private fun untilSlotMs(middleMs: Long): Long {
+        val jitter = (-SlotSchedule.JITTER_MS..SlotSchedule.JITTER_MS).random()
+        return (middleMs + jitter - System.currentTimeMillis()).coerceAtLeast(0L)
+    }
+
+    private fun stopSlotTimers() {
+        slotRunnable?.let { mainHandler.removeCallbacks(it) }
+        slotRunnable = null
+        freeSlotRunnable?.let { mainHandler.removeCallbacks(it) }
+        freeSlotRunnable = null
+    }
+
     private fun stopNativeTelemetryLoop(reason: String) {
+        stopSlotTimers()
         nativeTelemetryRunnable?.let {
             mainHandler.removeCallbacks(it)
             nativeTelemetryRunnable = null
@@ -1722,6 +1786,11 @@ class MeshBleService : Service() {
     }
 
     private fun evaluateAndSendTelemetryFromLatest() {
+        currentTelemetryLocation()?.let { evaluateAndSendTelemetry(it) }
+    }
+
+    /** The position to send now, or null (logged) without a recent one. */
+    private fun currentTelemetryLocation(): Location? {
         val location = resolveCurrentLocation()
         if (location == null) {
             maybeLogNativeTelemetrySkip(
@@ -1729,7 +1798,7 @@ class MeshBleService : Service() {
                 lastLoggedAtMs = nativeTelemetryNoFixWarnAtMs,
                 updateLastLogged = { nativeTelemetryNoFixWarnAtMs = it },
             )
-            return
+            return null
         }
 
         val ageMs = System.currentTimeMillis() - location.time
@@ -1740,10 +1809,10 @@ class MeshBleService : Service() {
                 lastLoggedAtMs = nativeTelemetryStaleWarnAtMs,
                 updateLastLogged = { nativeTelemetryStaleWarnAtMs = it },
             )
-            return
+            return null
         }
 
-        evaluateAndSendTelemetry(location)
+        return location
     }
 
     /**
@@ -1799,23 +1868,30 @@ class MeshBleService : Service() {
     }
 
     private fun evaluateAndSendTelemetry(location: Location) {
-        val now = System.currentTimeMillis()
-
-        if (now - nativeTelemetryLastSendMs < minTelemetrySendIntervalMs) {
+        nativeTelemetrySlot?.let {
+            if (movedMinDistance(location)) waitForFreeSlot(it)
             return
         }
 
-        val periodicDue = now >= nativeTelemetryNextPeriodicDueMs
-        val distanceTriggered = nativeTelemetryMinDistanceMeters > 0 &&
+        val reason = when {
+            System.currentTimeMillis() >= nativeTelemetryNextPeriodicDueMs -> "PERIODIC"
+            movedMinDistance(location) -> "DISTANCE"
+            else -> null
+        } ?: return
+        sendIfNotTooSoon(location, reason)
+    }
+
+    private fun movedMinDistance(location: Location): Boolean =
+        nativeTelemetryMinDistanceMeters > 0 &&
             nativeTelemetryLastSentLocation?.distanceTo(location)?.let {
                 it >= nativeTelemetryMinDistanceMeters
             } == true
 
-        val reason = when {
-            periodicDue -> "PERIODIC"
-            distanceTriggered -> "DISTANCE"
-            else -> null
-        } ?: return
+    private fun sendIfNotTooSoon(location: Location, reason: String) {
+        val now = System.currentTimeMillis()
+        if (now - nativeTelemetryLastSendMs < minTelemetrySendIntervalMs) {
+            return
+        }
 
         if (sendNativeTelemetry(location, reason)) {
             nativeTelemetryLastSendMs = now

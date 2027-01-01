@@ -14,6 +14,8 @@ import 'package:path_provider/path_provider.dart';
 /// - `run`: start of the recording
 /// - `tx`: our own #T: was sent
 /// - `rx`: a location update was received
+/// - `cap`: somebody announced a slot
+/// - `slot`: this phone took, left or kept a slot
 /// - `fwd`: the radio was told what to repeat, or didn't accept it
 /// - `end`: the recording was stopped
 ///

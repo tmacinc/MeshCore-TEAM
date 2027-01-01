@@ -649,5 +649,18 @@
   "fwdV2RecordingOff": "Disattivata",
   "fwdV2RecordingLines": "Attiva: {lines} righe",
   "fwdV2RecordingAbout": "Salva in un file su questo telefono ciò che viene inviato, ricevuto e deciso. Senza nomi né posizioni, ma con le distanze.",
-  "fwdV2ShareRecordings": "Condividi registrazioni ({count})"
+  "fwdV2ShareRecordings": "Condividi registrazioni ({count})",
+  "fwdV2Slots": "Intervalli di invio",
+  "fwdV2Slot": "Intervallo",
+  "fwdV2SlotTime": "Orario",
+  "fwdV2SlotSource": "Noto da",
+  "fwdV2SlotAnnounced": "annunciato",
+  "fwdV2SlotObserved": "orari di invio",
+  "fwdV2SlotSeenOnce": "visto una volta",
+  "fwdV2UseSlots": "Invia in intervalli fissi",
+  "fwdV2UseTurns": "Ripeti a turno",
+  "fwdV2TurnsRefused": "La radio non ha accettato l'ordine delle ripetizioni.",
+  "fwdV2SendsEvery": "Invia ogni {seconds} s",
+  "fwdV2NoSlotYet": "Ancora nessun intervallo: viene scelto circa 20-30 secondi dopo la connessione.",
+  "fwdV2IntervalNote": "L'inoltro V2 funziona solo con 30, 60, 120 o 180 secondi. Gli altri valori passano al successivo: ogni {seconds} secondi."
 }

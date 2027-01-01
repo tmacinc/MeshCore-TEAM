@@ -2389,4 +2389,49 @@ class AppLocalizationsIt extends AppLocalizations {
   String fwdV2ShareRecordings(int count) {
     return 'Condividi registrazioni ($count)';
   }
+
+  @override
+  String get fwdV2Slots => 'Intervalli di invio';
+
+  @override
+  String get fwdV2Slot => 'Intervallo';
+
+  @override
+  String get fwdV2SlotTime => 'Orario';
+
+  @override
+  String get fwdV2SlotSource => 'Noto da';
+
+  @override
+  String get fwdV2SlotAnnounced => 'annunciato';
+
+  @override
+  String get fwdV2SlotObserved => 'orari di invio';
+
+  @override
+  String get fwdV2SlotSeenOnce => 'visto una volta';
+
+  @override
+  String get fwdV2UseSlots => 'Invia in intervalli fissi';
+
+  @override
+  String get fwdV2UseTurns => 'Ripeti a turno';
+
+  @override
+  String get fwdV2TurnsRefused =>
+      'La radio non ha accettato l\'ordine delle ripetizioni.';
+
+  @override
+  String fwdV2SendsEvery(String seconds) {
+    return 'Invia ogni $seconds s';
+  }
+
+  @override
+  String get fwdV2NoSlotYet =>
+      'Ancora nessun intervallo: viene scelto circa 20-30 secondi dopo la connessione.';
+
+  @override
+  String fwdV2IntervalNote(String seconds) {
+    return 'L\'inoltro V2 funziona solo con 30, 60, 120 o 180 secondi. Gli altri valori passano al successivo: ogni $seconds secondi.';
+  }
 }

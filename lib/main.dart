@@ -319,6 +319,7 @@ Future<void> _runAppStartup() async {
       channelsDao: database.channelsDao,
       messageRepository: messageRepository,
       appIdentity: appIdentityService,
+      forwardingPolicy: forwardingPolicyService,
     )..start();
 
     // Carries team contacts onto a newly paired radio and keeps the radio's

@@ -6,9 +6,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:meshcore_team/l10n/app_localizations.dart';
 import 'package:meshcore_team/models/app_settings.dart';
+import 'package:meshcore_team/services/forwarding/cap_slots.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_v2.dart';
 import 'package:meshcore_team/services/forwarding_policy_service.dart';
 import 'package:meshcore_team/services/peer_directory.dart';
+import 'package:meshcore_team/services/settings_service.dart';
 import 'package:meshcore_team/viewmodels/connection_viewmodel.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -79,6 +81,7 @@ class _ForwardingV2ScreenState extends State<ForwardingV2Screen> {
                   style: Theme.of(context).textTheme.bodySmall),
             ]),
             _card(l10n.fwdV2People, [_people(l10n, status, name)]),
+            _card(l10n.fwdV2Slots, _slots(l10n, forwarding, status, name)),
           ],
           ListenableBuilder(
             listenable: forwarding.recorder,
@@ -137,6 +140,70 @@ class _ForwardingV2ScreenState extends State<ForwardingV2Screen> {
         Text(l10n.fwdV2BackupRefused),
       Text(l10n.fwdV2Reason(applied.reason)),
       if (error != null) Text(l10n.forwardingLastError(error)),
+    ];
+  }
+
+  List<Widget> _slots(
+    AppLocalizations l10n,
+    ForwardingPolicyService forwarding,
+    List<V2MemberStatus> status,
+    String Function(V2MemberStatus) name,
+  ) {
+    final settings = context.watch<SettingsService>();
+    final slot = forwarding.slot;
+    String who(SlotHolder h) {
+      final known = status.where((m) => m.id == h.key);
+      return known.isEmpty ? h.name : name(known.first);
+    }
+
+    final rows = [
+      if (slot != null)
+        (slot, l10n.fwdV2You(context.read<ConnectionViewModel>().deviceName), ''),
+      for (final (h, s, source) in forwarding.slotHolders)
+        (
+          s,
+          who(h),
+          switch (source) {
+            SlotSource.announced => l10n.fwdV2SlotAnnounced,
+            SlotSource.observed => l10n.fwdV2SlotObserved,
+            SlotSource.seenOnce => l10n.fwdV2SlotSeenOnce,
+          }
+        ),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    return [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n.fwdV2UseSlots),
+        value: settings.settings.v2SlotsEnabled,
+        onChanged: (on) => unawaited(settings.setV2SlotsEnabled(on)),
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n.fwdV2UseTurns),
+        value: settings.settings.v2TurnsEnabled,
+        onChanged: (on) => unawaited(settings.setV2TurnsEnabled(on)),
+      ),
+      if (forwarding.turnListAccepted == false) Text(l10n.fwdV2TurnsRefused),
+      Text(l10n.fwdV2SendsEvery('${forwarding.intervalSeconds}')),
+      if (forwarding.slotsInUse && slot == null) Text(l10n.fwdV2NoSlotYet),
+      if (rows.isNotEmpty)
+        _table(
+          [
+            Text(l10n.fwdV2Slot),
+            Text(l10n.fwdV2SlotTime),
+            const SizedBox(),
+            Text(l10n.fwdV2SlotSource),
+          ],
+          [
+            for (final (s, who, source) in rows)
+              [
+                Text('$s'),
+                Text('${2 * s}–${2 * s + 2} s'),
+                _name(who),
+                Text(source),
+              ],
+          ],
+        ),
     ];
   }
 

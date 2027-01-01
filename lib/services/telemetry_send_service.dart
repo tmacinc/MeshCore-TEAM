@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import 'package:meshcore_team/models/telemetry_message.dart';
 import 'package:meshcore_team/models/topology_message.dart';
 import 'package:meshcore_team/services/phone_battery_service.dart';
 import 'package:meshcore_team/models/app_settings.dart';
+import 'package:meshcore_team/services/forwarding/cap_slots.dart';
 import 'package:meshcore_team/services/companion_location_service.dart';
 import 'package:meshcore_team/services/settings_service.dart';
 import 'package:meshcore_team/services/forwarding_policy_service.dart';
@@ -53,6 +55,7 @@ class TelemetrySendService extends ChangeNotifier {
   StreamSubscription<Position>? _positionSub;
   StreamSubscription<(double, double)>? _nativeSentSub;
   Timer? _periodicTimer;
+  final Random _random = Random();
 
   double? _phoneLatitude;
   double? _phoneLongitude;
@@ -147,7 +150,26 @@ class TelemetrySendService extends ChangeNotifier {
     _applyConfigAndMaybeStart();
   }
 
+  /// The CAP slot to send in, or null for the plain interval.
+  SlotSchedule? get _slotSchedule {
+    final slot = _forwardingPolicy?.slot;
+    return slot == null ? null : SlotSchedule(slot, _intervalSetting);
+  }
+
+  int get _intervalSetting =>
+      _forwardingPolicy?.intervalSeconds ??
+      _settings.settings.telemetryIntervalSeconds;
+
+  /// Slot the timer is set for, the middle of its next turn, and the timer for
+  /// an update because of distance, which waits for a free slot.
+  int? _timerSlot;
+  int _slotTurnMs = 0;
+  Timer? _distanceTimer;
+
   void _onForwardingPolicyChanged() {
+    if (_periodicTimer != null && _forwardingPolicy?.slot != _timerSlot) {
+      _restartPeriodicTimer();
+    }
     // Push updated strategy / topology bitmap to the Android native sender.
     if (!kIsWeb && Platform.isAndroid) {
       _applyConfigAndMaybeStart();
@@ -249,10 +271,9 @@ class TelemetrySendService extends ChangeNotifier {
   }
 
   Future<void> _applyConfigAndMaybeStartAsync() async {
-    final s = _settings.settings;
     final intervalChanged =
-        _telemetryIntervalSeconds != s.telemetryIntervalSeconds;
-    _telemetryIntervalSeconds = s.telemetryIntervalSeconds;
+        _telemetryIntervalSeconds != _intervalSetting;
+    _telemetryIntervalSeconds = _intervalSetting;
 
     // Android: delegate telemetry to the native foreground service so it
     // survives screen-off / Doze.  The Dart timer is only used on iOS.
@@ -277,9 +298,9 @@ class TelemetrySendService extends ChangeNotifier {
       return;
     }
 
-    if (intervalChanged) {
+    if (intervalChanged || _forwardingPolicy?.slot != _timerSlot) {
       debugPrint(
-          '[TelemetrySend] ⏱️ Interval changed; restarting periodic timer');
+          '[TelemetrySend] ⏱️ Interval or slot changed; restarting periodic timer');
       _restartPeriodicTimer();
     }
   }
@@ -340,7 +361,7 @@ class TelemetrySendService extends ChangeNotifier {
       await _nativeTelemetryChannel.invokeMethod('configureNativeTelemetry', {
         'enabled': true,
         'channelIndex': channel.channelIndex,
-        'intervalSeconds': _settings.settings.telemetryIntervalSeconds,
+        'intervalSeconds': _intervalSetting,
         'minDistanceMeters': _settings.settings.telemetryMinDistanceMeters,
         'companionBatteryMilliVolts': _lastCompanionBatteryMv,
         'needsForwarding': _forwardingPolicy?.currentNeedsForwarding ?? false,
@@ -349,6 +370,10 @@ class TelemetrySendService extends ChangeNotifier {
         'strategyMode': strategyMode,
         'neighborBitmap': record?.$2,
         'nodeCount': record?.$1 ?? 0,
+        'slot': _forwardingPolicy?.slot,
+        'takenSlots': _forwardingPolicy?.slot == null
+            ? null
+            : Int32List.fromList(_forwardingPolicy!.takenSlots.toList()),
       });
       debugPrint('[TelemetrySend] ✅ Native telemetry configured '
           '(channelIndex=${channel.channelIndex}, strategy=$strategyMode)');
@@ -433,12 +458,33 @@ class TelemetrySendService extends ChangeNotifier {
   }
 
   void _restartPeriodicTimer() {
+    final schedule = _slotSchedule;
+    if (schedule != null) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      // After a turn the next one follows; a new slot starts from the last
+      // update.
+      _slotTurnMs = schedule.slot == _timerSlot && _periodicTimer != null
+          ? schedule.next(now, _slotTurnMs)
+          : schedule.first(now,
+              _lastSentLocation == null ? now : _lastSendTime.millisecondsSinceEpoch);
+      _timerSlot = schedule.slot;
+      _periodicTimer?.cancel();
+      _periodicTimer = Timer(_untilSlot(_slotTurnMs), _handlePeriodicTimer);
+      return;
+    }
+    _timerSlot = null;
     _periodicTimer?.cancel();
     _periodicTimer = Timer(
       Duration(seconds: _telemetryIntervalSeconds),
       _handlePeriodicTimer,
     );
   }
+
+  Duration _untilSlot(int middleMs) => Duration(
+      milliseconds: middleMs -
+          DateTime.now().millisecondsSinceEpoch +
+          _random.nextInt(2 * SlotSchedule.jitterMs + 1) -
+          SlotSchedule.jitterMs);
 
   Future<void> _handlePeriodicTimer() async {
     // Re-schedule first, to emulate a loop even if send takes time.
@@ -486,15 +532,35 @@ class TelemetrySendService extends ChangeNotifier {
     );
 
     if (distance >= minDistanceMeters) {
+      final schedule = _slotSchedule;
+      if (schedule != null && source != _freeSlot) {
+        _waitForFreeSlot(schedule);
+        return;
+      }
       debugPrint(
           '[TelemetrySend] 📍 DISTANCE trigger ($source): moved ${distance.toInt()}m (threshold: ${minDistanceMeters}m)');
       unawaited(_trySendTelemetry(
         latitude: latitude,
         longitude: longitude,
         reason: 'DISTANCE',
-        resetPeriodicTimer: true,
+        resetPeriodicTimer: schedule == null,
       ));
     }
+  }
+
+  static const String _freeSlot = 'free slot';
+
+  void _waitForFreeSlot(SlotSchedule schedule) {
+    if (_distanceTimer != null || _periodicTimer == null) return;
+    final turn = schedule.nextFree(DateTime.now().millisecondsSinceEpoch,
+        _forwardingPolicy!.takenSlots);
+    if (turn == null) return;
+    _distanceTimer = Timer(_untilSlot(turn), () {
+      _distanceTimer = null;
+      // The regular update may have covered it in the meantime.
+      final at = _currentLocation();
+      if (at != null) _maybeSendForDistance(at.$1, at.$2, source: _freeSlot);
+    });
   }
 
   Future<int?> _getPhoneBatteryMvCached() async {
@@ -638,6 +704,8 @@ class TelemetrySendService extends ChangeNotifier {
 
     _periodicTimer?.cancel();
     _periodicTimer = null;
+    _distanceTimer?.cancel();
+    _distanceTimer = null;
 
     // Keep last cached location/battery; Android TEAM keeps cached values.
   }

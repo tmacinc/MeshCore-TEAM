@@ -649,5 +649,18 @@
   "fwdV2RecordingOff": "Desactivada",
   "fwdV2RecordingLines": "Activada: {lines} líneas",
   "fwdV2RecordingAbout": "Guarda en un archivo de este teléfono lo que se envía, se recibe y se decide. Sin nombres ni posiciones, pero con distancias.",
-  "fwdV2ShareRecordings": "Compartir grabaciones ({count})"
+  "fwdV2ShareRecordings": "Compartir grabaciones ({count})",
+  "fwdV2Slots": "Turnos de envío",
+  "fwdV2Slot": "Turno",
+  "fwdV2SlotTime": "Hora",
+  "fwdV2SlotSource": "Conocido por",
+  "fwdV2SlotAnnounced": "anunciado",
+  "fwdV2SlotObserved": "horas de envío",
+  "fwdV2SlotSeenOnce": "visto una vez",
+  "fwdV2UseSlots": "Enviar en turnos fijos",
+  "fwdV2UseTurns": "Repetir por orden",
+  "fwdV2TurnsRefused": "La radio no aceptó el orden de las repeticiones.",
+  "fwdV2SendsEvery": "Envía cada {seconds} s",
+  "fwdV2NoSlotYet": "Aún sin turno: se elige unos 20 a 30 segundos después de conectar.",
+  "fwdV2IntervalNote": "El reenvío V2 solo funciona con 30, 60, 120 o 180 segundos. Los demás valores pasan al siguiente superior: cada {seconds} segundos."
 }

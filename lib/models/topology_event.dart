@@ -25,11 +25,15 @@ class TopologyEvent {
   /// Wall-clock time this event was received.
   final DateTime receivedAt;
 
+  /// When the sender sent it, by its clock (Unix seconds).
+  final int? sentAt;
+
   const TopologyEvent({
     required this.senderName,
     required this.senderPubKeyHex,
     required this.message,
     required this.pathLen,
     required this.receivedAt,
+    this.sentAt,
   });
 }

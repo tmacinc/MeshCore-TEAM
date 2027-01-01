@@ -69,6 +69,8 @@ class MainActivity : FlutterActivity() {
 						val strategyMode = call.argument<String>("strategyMode") ?: "forwardingV1"
 						val neighborBitmap = call.argument<ByteArray>("neighborBitmap")
 						val nodeCount = call.argument<Number>("nodeCount")?.toInt() ?: 0
+						val slot = call.argument<Number>("slot")?.toInt()
+						val takenSlots = call.argument<IntArray>("takenSlots")
 						MeshBleService.configureNativeTelemetry(
 							this,
 							enabled,
@@ -82,6 +84,8 @@ class MainActivity : FlutterActivity() {
 							strategyMode,
 							neighborBitmap,
 							nodeCount,
+							slot,
+							takenSlots,
 						)
 						result.success(true)
 					}

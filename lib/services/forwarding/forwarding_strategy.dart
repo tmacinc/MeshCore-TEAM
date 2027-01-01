@@ -7,6 +7,7 @@ import 'package:meshcore_team/database/database.dart';
 import 'package:meshcore_team/models/backup_list.dart';
 import 'package:meshcore_team/models/telemetry_event.dart';
 import 'package:meshcore_team/models/topology_event.dart';
+import 'package:meshcore_team/models/turn_list.dart';
 import 'package:meshcore_team/services/peer_directory.dart';
 
 class ForwardingDecision {
@@ -15,6 +16,9 @@ class ForwardingDecision {
 
   /// Senders this radio backs up; null if the strategy doesn't use backups.
   final BackupList? backup;
+
+  /// The order of repeats; null if the strategy doesn't use turns.
+  final TurnList? turns;
   final String strategyMode;
   final String reason;
 
@@ -30,6 +34,7 @@ class ForwardingDecision {
     required this.strategyMode,
     required this.reason,
     this.backup,
+    this.turns,
     this.needsForwarding = false,
     this.maxPathObserved = 0,
   });

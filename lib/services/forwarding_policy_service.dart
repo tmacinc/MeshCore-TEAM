@@ -10,6 +10,7 @@ import 'package:meshcore_team/database/daos/contacts_dao.dart';
 import 'package:meshcore_team/database/daos/channels_dao.dart';
 import 'package:meshcore_team/models/app_settings.dart';
 import 'package:meshcore_team/models/backup_list.dart';
+import 'package:meshcore_team/models/capability_event.dart';
 import 'package:meshcore_team/models/topology_event.dart';
 import 'package:meshcore_team/models/topology_message.dart';
 import 'package:meshcore_team/database/daos/peers_dao.dart';
@@ -18,6 +19,7 @@ import 'package:meshcore_team/services/peer_directory.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_strategy.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_v1_strategy.dart';
 import 'package:meshcore_team/services/forwarding/topology_forwarding_strategy.dart';
+import 'package:meshcore_team/services/forwarding/cap_slots.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_recorder.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_v2.dart';
 import 'package:meshcore_team/services/settings_service.dart';
@@ -60,6 +62,7 @@ class ForwardingPolicyService extends ChangeNotifier {
   StreamSubscription<List<ContactData>>? _contactsSub;
   StreamSubscription<TelemetryEvent>? _telemetrySub;
   StreamSubscription<TopologyEvent>? _topologySub;
+  StreamSubscription<CapabilityEvent>? _capabilitySub;
   StreamSubscription<List<PeerWithLocation>>? _locationsSub;
 
   /// Radio keys (upper-case hex) of map-visible peers. Null until locations
@@ -94,6 +97,10 @@ class ForwardingPolicyService extends ChangeNotifier {
   bool? _backupListAccepted;
   bool? get backupListAccepted => _backupListAccepted;
 
+  /// Whether the radio took the last turn list; null if none was sent.
+  bool? _turnListAccepted;
+  bool? get turnListAccepted => _turnListAccepted;
+
   String? _lastPolicyError;
   String? get lastPolicyError => _lastPolicyError;
 
@@ -123,16 +130,20 @@ class ForwardingPolicyService extends ChangeNotifier {
     recorder.add('tx', {
       'members': _shorts(sent.$1),
       'direct': _shorts(sent.$2),
-      'interval': _settings.settings.telemetryIntervalSeconds,
+      'interval': intervalSeconds,
+      'slot': slot,
     });
+    _slots.checkQuiet(DateTime.now());
+    _afterSlotsHeard();
   }
 
-  /// The Android sender keeps a copy of [topologyRecord]: tell it when that
-  /// changes.
+  /// The Android sender keeps a copy of [topologyRecord] and [takenSlots]:
+  /// tell it when those change.
   String _lastRecord = '';
   void _notifyIfRecordChanged() {
     final record = topologyRecord;
-    final text = record == null ? '' : '${record.$1}:${record.$2}';
+    final text = '${record?.$1}:${record?.$2}:'
+        '${slot == null ? '' : (takenSlots.toList()..sort())}';
     if (text == _lastRecord) return;
     _lastRecord = text;
     notifyListeners();
@@ -193,12 +204,105 @@ class ForwardingPolicyService extends ChangeNotifier {
     );
   }
 
+  // --- CAP slots (forwarding V2)
+
+  /// Spread on moving to another slot, so that two phones don't move at once.
+  static const int _moveSpreadMs = 10000;
+
+  late CapSlots _slots;
+  Timer? _moveTimer;
+  Set<int> _hiddenPeers = const {};
+
+  CapSlots _newSlots() => CapSlots(
+        ownName: () => _connectionViewModel.deviceName,
+        onLog: (text) {
+          debugPrint('[ForwardingV2] $text');
+          recorder.add('slot', {'slot': _slots.slot, 'why': text});
+        },
+      )..interval = intervalSeconds;
+
+  bool get _v2Selected => identical(_resolveStrategy(), _topologyStrategy);
+
+  /// Interval between our own updates. Forwarding V2 needs one that fits the
+  /// slots, so it takes the next longer one.
+  int get intervalSeconds {
+    final chosen = _settings.settings.telemetryIntervalSeconds;
+    return _v2Selected ? CapSlots.intervalFor(chosen) : chosen;
+  }
+
+  bool get slotsInUse =>
+      _shouldRun && _v2Selected && _settings.settings.v2SlotsEnabled;
+
+  /// This phone's slot, and when slots repeat (s); null while not in use.
+  int? get slot => slotsInUse ? _slots.slot : null;
+  int? get slotPeriod => slotsInUse ? _slots.period : null;
+  Set<int> get takenSlots => _slots.taken;
+  List<(SlotHolder, int, SlotSource)> get slotHolders => _slots.holders;
+
+  /// Called just before a #CAP goes out: the first one picks the slot, when
+  /// there has been time to hear others.
+  void chooseSlot() {
+    if (!slotsInUse || _slots.slot != null) return;
+    _slots.choose();
+    notifyListeners();
+  }
+
+  void _afterSlotsHeard() {
+    if (_slots.mustMove && _moveTimer == null) {
+      _moveTimer =
+          Timer(Duration(milliseconds: Random().nextInt(_moveSpreadMs)), () {
+        _moveTimer = null;
+        final before = _slots.slot;
+        _slots.move();
+        if (_slots.slot != before) notifyListeners();
+      });
+    }
+  }
+
+  void _onCapabilityEvent(CapabilityEvent event) {
+    final slot = event.message.slot;
+    if (slot == null) return;
+    final key = event.senderPubKeyHex;
+    _slots.heardCap(event.receivedAt, event.senderName, key, slot);
+    recorder.add(
+        'cap', {'from': key == null ? null : _short(key), 'slot': slot});
+    _afterSlotsHeard();
+  }
+
+  void _slotHeardInUpdate(
+      DateTime at, String name, String? key, int? sentAt) {
+    if (sentAt == null) return;
+    _slots.heardUpdate(at, name, key, sentAt);
+    _afterSlotsHeard();
+  }
+
+  /// Hiding somebody from the map is how a user removes them from the group,
+  /// and that is the only thing that frees a slot (D-100).
+  void _freeHiddenSlots() {
+    final hidden = {
+      for (final p in _latestLocations)
+        if (p.location.isManuallyHidden) p.peer.id,
+    };
+    for (final p in _latestLocations) {
+      if (hidden.contains(p.peer.id) && !_hiddenPeers.contains(p.peer.id)) {
+        final key = p.peer.radioPublicKey;
+        _slots.free(key == null ? null : _id(key), p.peer.radioName);
+      }
+    }
+    _hiddenPeers = hidden;
+  }
+
+  static String _id(List<int> key) =>
+      _upperHex(key.take(6).toList()).toLowerCase();
+
   Future<void> startRecording({required String appVersion}) async {
     final own = _connectionViewModel.deviceCapabilities?.publicKey;
     await recorder.start(own == null ? 'none' : _short(_upperHex(own)), {
       'app': appVersion,
       'strategy': effectiveAlgorithmMode,
-      'interval': _settings.settings.telemetryIntervalSeconds,
+      'interval': intervalSeconds,
+      'slots': _settings.settings.v2SlotsEnabled,
+      'turns': _settings.settings.v2TurnsEnabled,
     });
   }
 
@@ -206,13 +310,14 @@ class ForwardingPolicyService extends ChangeNotifier {
   static List<String> _shorts(Iterable<String> ids) =>
       ids.map(_short).toList()..sort();
 
-  void _recordReceived(String? id, int hops,
+  void _recordReceived(String? id, int hops, int? sentAt,
       {TopologyMessage? record, bool isTracker = false}) {
     if (!recorder.isRecording) return;
     final status = v2Status.where((m) => m.id == id).firstOrNull;
     recorder.add('rx', {
       'from': id == null ? null : _short(id),
       'hops': hops,
+      'sent': sentAt,
       if (isTracker) 'tracker': true,
       if (record != null) ...{
         'members': record.nodeCount,
@@ -240,6 +345,12 @@ class ForwardingPolicyService extends ChangeNotifier {
         for (final e in roles.backup.entries) _short(e.key): _shorts(e.value),
       },
       if (d.backup != null) 'backupOk': _backupListAccepted,
+      if (d.turns case final turns?) ...{
+        'order': [
+          for (final m in turns.members) _short(_upperHex(m)),
+        ],
+        'turnsOk': _turnListAccepted,
+      },
       'why': d.reason,
       'trigger': trigger,
       if (error != null) 'error': error,
@@ -267,8 +378,14 @@ class ForwardingPolicyService extends ChangeNotifier {
     _topologyStrategy = TopologyForwardingStrategy(
       ownKey: () => _connectionViewModel.deviceCapabilities?.publicKey,
       interval: () =>
-          Duration(seconds: _settings.settings.telemetryIntervalSeconds),
+          Duration(seconds: intervalSeconds),
+      slotOrder: () => !_settings.settings.v2TurnsEnabled
+          ? null
+          : _settings.settings.v2SlotsEnabled
+              ? _slots.inOrder
+              : (keys, _) => [...keys]..sort(),
     );
+    _slots = _newSlots();
   }
 
   late ForwardingStrategy _strategyInUse;
@@ -285,10 +402,13 @@ class ForwardingPolicyService extends ChangeNotifier {
         _messageRepository.telemetryStream.listen(_onTelemetryEvent);
 
     _topologySub = _messageRepository.topologyStream.listen(_onTopologyEvent);
+    _capabilitySub =
+        _messageRepository.capabilityStream.listen(_onCapabilityEvent);
 
     _locationsSub =
         _database.peersDao.watchPeersWithLocation().listen((locations) {
       _latestLocations = locations;
+      _freeHiddenSlots();
       _rebuildMapVisibleKeys();
       if (_shouldRun) unawaited(_applyPolicyIfNeeded(trigger: 'locations'));
     });
@@ -304,9 +424,12 @@ class ForwardingPolicyService extends ChangeNotifier {
   void _onTelemetryEvent(TelemetryEvent event) {
     _resolveStrategy().onTelemetry(event);
     final key = event.radioPublicKey;
+    final id = key == null ? null : _id(key);
+    _slotHeardInUpdate(event.receivedAt, event.senderName, id, event.sentAt);
     _recordReceived(
-      key == null ? null : _upperHex(key).substring(0, 12).toLowerCase(),
+      id,
       event.pathLen,
+      event.sentAt,
       isTracker: event.telemetry.isAutonomousDevice,
     );
     _notifyIfRecordChanged();
@@ -317,7 +440,9 @@ class ForwardingPolicyService extends ChangeNotifier {
 
   void _onTopologyEvent(TopologyEvent event) {
     _resolveStrategy().onTopology(event);
-    _recordReceived(event.senderPubKeyHex, event.pathLen,
+    _slotHeardInUpdate(event.receivedAt, event.senderName,
+        event.senderPubKeyHex, event.sentAt);
+    _recordReceived(event.senderPubKeyHex, event.pathLen, event.sentAt,
         record: event.message);
     _notifyIfRecordChanged();
     if (_shouldRun) {
@@ -335,6 +460,8 @@ class ForwardingPolicyService extends ChangeNotifier {
       // It has heard nothing while the other one was in use.
       _strategyInUse = strategy..reset();
     }
+    _slots.interval = intervalSeconds;
+    if (!_v2Selected || !_settings.settings.v2SlotsEnabled) _slots.release();
     _rebuildMapVisibleKeys();
     _refreshLifecycle(trigger: 'settings');
   }
@@ -464,6 +591,7 @@ class ForwardingPolicyService extends ChangeNotifier {
     _lastApplied = null;
     _lastAppliedStrategy = ForwardingAlgorithmMode.forwardingV1;
     _resolveStrategy().reset();
+    _slots = _newSlots();
     notifyListeners();
 
     if (companionKey == null || companionKey.isEmpty) {
@@ -567,6 +695,10 @@ class ForwardingPolicyService extends ChangeNotifier {
     if (backup != null) {
       _backupListAccepted = await _connectionViewModel.setBackupList(backup);
     }
+    final turns = decision.turns;
+    if (turns != null) {
+      _turnListAccepted = await _connectionViewModel.setTurnList(turns);
+    }
 
     final forwardListOk =
         await _connectionViewModel.setForwardList(decision.prefixes);
@@ -638,7 +770,10 @@ class ForwardingPolicyService extends ChangeNotifier {
     final backups = backup == null
         ? ''
         : '|${backup.forwarders}|${backup.senders}';
-    return '${decision.strategyMode}|${decision.maxHops}|$prefixHex$backups';
+    final turns = decision.turns;
+    final order =
+        turns == null ? '' : '|${turns.members}|${turns.repeaters}';
+    return '${decision.strategyMode}|${decision.maxHops}|$prefixHex$backups$order';
   }
 
   @override
@@ -648,6 +783,8 @@ class ForwardingPolicyService extends ChangeNotifier {
     _companionKeySub?.cancel();
     _telemetrySub?.cancel();
     _topologySub?.cancel();
+    _capabilitySub?.cancel();
+    _moveTimer?.cancel();
     _locationsSub?.cancel();
     _resolveStrategy().reset();
 

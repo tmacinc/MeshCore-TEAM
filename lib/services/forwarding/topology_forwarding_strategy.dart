@@ -6,6 +6,7 @@ import 'package:meshcore_team/models/backup_list.dart';
 import 'package:meshcore_team/models/telemetry_event.dart';
 import 'package:meshcore_team/models/topology_event.dart';
 import 'package:meshcore_team/models/topology_message.dart';
+import 'package:meshcore_team/models/turn_list.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_strategy.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_v2.dart';
 
@@ -18,6 +19,10 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
   final Duration Function() interval;
   final DateTime Function() now;
 
+  /// Puts keys in slot order; null while repeats don't go in turns.
+  final List<String> Function(List<String> keys, String me)? Function()?
+      slotOrder;
+
   ForwardingV2 _v2 = ForwardingV2();
   V2Decision? _last;
 
@@ -25,6 +30,7 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
     required this.ownKey,
     required this.interval,
     this.now = DateTime.now,
+    this.slotOrder,
   });
 
   @override
@@ -147,8 +153,8 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
     final repeat = d.repeat?.toSet();
     if (repeat == null) return _decision(d.maxHops, d.reason);
 
-    final backup =
-        _backupList(d.backup, repeat, _v2.members(time, me, interval()));
+    final members = _v2.members(time, me, interval());
+    final backup = _backupList(d.backup, repeat, members);
     if (repeat.length > ForwardingV2.maxSenders) {
       return _decision(d.maxHops, d.reason);
     }
@@ -156,7 +162,23 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
     // for nobody.
     return _decision(d.maxHops, d.reason,
         prefixes: [for (final s in repeat.isEmpty ? [me] : repeat) _bytes(s, 6)],
-        backup: backup);
+        backup: backup,
+        turns: _turnList(d.repeaters, members, me));
+  }
+
+  TurnList? _turnList(
+      Map<String, Set<String>> repeaters, List<String> members, String me) {
+    final inOrder = slotOrder?.call();
+    if (inOrder == null || members.length > TurnList.maxMembers) return null;
+    final order = inOrder(members, me);
+    return TurnList(
+      [for (final m in order) _bytes(m, 3)],
+      [
+        for (final sender in order)
+          (repeaters[sender] ?? const {})
+              .fold(0, (mask, r) => mask | 1 << order.indexOf(r)),
+      ],
+    );
   }
 
   /// The backups as the radio takes them. A sender it can't back up goes to
@@ -186,12 +208,15 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
   }
 
   ForwardingDecision _decision(int maxHops, String reason,
-          {List<Uint8List> prefixes = const [], BackupList? backup}) =>
+          {List<Uint8List> prefixes = const [],
+          BackupList? backup,
+          TurnList? turns}) =>
       ForwardingDecision(
         maxHops: maxHops,
         prefixes: prefixes,
         strategyMode: modeKey,
         reason: reason,
         backup: backup ?? const BackupList([], []),
+        turns: turns ?? const TurnList([], []),
       );
 }

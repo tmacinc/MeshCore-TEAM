@@ -12,6 +12,7 @@ import 'package:meshcore_team/ble/ble_responses.dart';
 import 'package:meshcore_team/database/database.dart';
 import 'package:meshcore_team/models/backup_list.dart';
 import 'package:meshcore_team/models/sync_status.dart';
+import 'package:meshcore_team/models/turn_list.dart';
 import 'package:meshcore_team/repositories/contact_repository.dart';
 import 'package:meshcore_team/repositories/channel_repository.dart';
 import 'package:meshcore_team/repositories/message_repository.dart';
@@ -178,6 +179,25 @@ class ConnectionViewModel extends ChangeNotifier {
       return result.isSuccess;
     } catch (e) {
       debugPrint('[ConnectionVM] ❌ setBackupList failed: $e');
+      return false;
+    }
+  }
+
+  /// Set in which order radios repeat (CMD_SET_TURN_LIST).
+  /// Firmware without it answers with an error.
+  Future<bool> setTurnList(TurnList list) async {
+    if (!isConnected) return false;
+
+    try {
+      final cmd = BleCommands.buildSetTurnList(list);
+      final result = await _sendCommandAwaitOkOrErr(cmd);
+      if (!result.isSuccess) {
+        debugPrint(
+            '[ConnectionVM] ⚠️ setTurnList failed (timeout=${result.isTimeout}, sendFailed=${result.isSendFailed}, err=${result.errorCode})');
+      }
+      return result.isSuccess;
+    } catch (e) {
+      debugPrint('[ConnectionVM] ❌ setTurnList failed: $e');
       return false;
     }
   }

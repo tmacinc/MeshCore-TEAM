@@ -30,6 +30,9 @@ class TelemetryEvent {
   /// Wall-clock time this event was received.
   final DateTime receivedAt;
 
+  /// When the sender sent it, by its clock (Unix seconds).
+  final int? sentAt;
+
   const TelemetryEvent({
     required this.senderName,
     required this.peerId,
@@ -37,5 +40,6 @@ class TelemetryEvent {
     required this.telemetry,
     required this.pathLen,
     required this.receivedAt,
+    this.sentAt,
   });
 }

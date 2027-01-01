@@ -649,5 +649,18 @@
   "fwdV2RecordingOff": "Désactivé",
   "fwdV2RecordingLines": "Activé : {lines} lignes",
   "fwdV2RecordingAbout": "Enregistre dans un fichier sur ce téléphone ce qui est envoyé, reçu et décidé. Sans noms ni positions, mais avec les distances.",
-  "fwdV2ShareRecordings": "Partager les enregistrements ({count})"
+  "fwdV2ShareRecordings": "Partager les enregistrements ({count})",
+  "fwdV2Slots": "Créneaux d'envoi",
+  "fwdV2Slot": "Créneau",
+  "fwdV2SlotTime": "Heure",
+  "fwdV2SlotSource": "Connu par",
+  "fwdV2SlotAnnounced": "annoncé",
+  "fwdV2SlotObserved": "heures d'envoi",
+  "fwdV2SlotSeenOnce": "vu une fois",
+  "fwdV2UseSlots": "Envoyer dans des créneaux",
+  "fwdV2UseTurns": "Répéter à tour de rôle",
+  "fwdV2TurnsRefused": "La radio n'a pas accepté l'ordre des répétitions.",
+  "fwdV2SendsEvery": "Envoie toutes les {seconds} s",
+  "fwdV2NoSlotYet": "Pas encore de créneau : il est choisi environ 20 à 30 secondes après la connexion.",
+  "fwdV2IntervalNote": "Le relais V2 ne fonctionne qu'avec 30, 60, 120 ou 180 secondes. Les autres valeurs passent à la suivante : toutes les {seconds} secondes."
 }

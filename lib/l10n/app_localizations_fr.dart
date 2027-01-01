@@ -2396,4 +2396,49 @@ class AppLocalizationsFr extends AppLocalizations {
   String fwdV2ShareRecordings(int count) {
     return 'Partager les enregistrements ($count)';
   }
+
+  @override
+  String get fwdV2Slots => 'Créneaux d\'envoi';
+
+  @override
+  String get fwdV2Slot => 'Créneau';
+
+  @override
+  String get fwdV2SlotTime => 'Heure';
+
+  @override
+  String get fwdV2SlotSource => 'Connu par';
+
+  @override
+  String get fwdV2SlotAnnounced => 'annoncé';
+
+  @override
+  String get fwdV2SlotObserved => 'heures d\'envoi';
+
+  @override
+  String get fwdV2SlotSeenOnce => 'vu une fois';
+
+  @override
+  String get fwdV2UseSlots => 'Envoyer dans des créneaux';
+
+  @override
+  String get fwdV2UseTurns => 'Répéter à tour de rôle';
+
+  @override
+  String get fwdV2TurnsRefused =>
+      'La radio n\'a pas accepté l\'ordre des répétitions.';
+
+  @override
+  String fwdV2SendsEvery(String seconds) {
+    return 'Envoie toutes les $seconds s';
+  }
+
+  @override
+  String get fwdV2NoSlotYet =>
+      'Pas encore de créneau : il est choisi environ 20 à 30 secondes après la connexion.';
+
+  @override
+  String fwdV2IntervalNote(String seconds) {
+    return 'Le relais V2 ne fonctionne qu\'avec 30, 60, 120 ou 180 secondes. Les autres valeurs passent à la suivante : toutes les $seconds secondes.';
+  }
 }

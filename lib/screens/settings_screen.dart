@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
+import 'package:meshcore_team/services/forwarding/cap_slots.dart';
 import 'package:meshcore_team/database/database.dart';
 import 'package:meshcore_team/models/app_language.dart';
 import 'package:meshcore_team/models/app_settings.dart';
@@ -718,6 +719,16 @@ class _TelemetrySlidersState extends State<_TelemetrySliders> {
           onChangeEnd: (v) => widget.settings
               .setTelemetryIntervalSeconds(((v / 10).round() * 10).clamp(30, 180)),
         ),
+        if (widget.settings.settings.forwardingAlgorithmMode !=
+            ForwardingAlgorithmMode.forwardingV1)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              l10n.fwdV2IntervalNote(
+                  CapSlots.intervalFor(_interval.round()).toString()),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Text(l10n.minDistanceMeters(_distance.round().toString())),

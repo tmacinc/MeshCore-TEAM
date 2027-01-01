@@ -649,5 +649,18 @@
   "fwdV2RecordingOff": "Desligada",
   "fwdV2RecordingLines": "Ligada: {lines} linhas",
   "fwdV2RecordingAbout": "Guarda num ficheiro neste telemóvel o que é enviado, recebido e decidido. Sem nomes nem posições, mas com distâncias.",
-  "fwdV2ShareRecordings": "Partilhar gravações ({count})"
+  "fwdV2ShareRecordings": "Partilhar gravações ({count})",
+  "fwdV2Slots": "Janelas de envio",
+  "fwdV2Slot": "Janela",
+  "fwdV2SlotTime": "Hora",
+  "fwdV2SlotSource": "Conhecida por",
+  "fwdV2SlotAnnounced": "anunciada",
+  "fwdV2SlotObserved": "horas de envio",
+  "fwdV2SlotSeenOnce": "vista uma vez",
+  "fwdV2UseSlots": "Enviar em janelas fixas",
+  "fwdV2UseTurns": "Repetir à vez",
+  "fwdV2TurnsRefused": "O rádio não aceitou a ordem das repetições.",
+  "fwdV2SendsEvery": "Envia a cada {seconds} s",
+  "fwdV2NoSlotYet": "Ainda sem janela: é escolhida cerca de 20 a 30 segundos após a ligação.",
+  "fwdV2IntervalNote": "O reencaminhamento V2 só funciona com 30, 60, 120 ou 180 segundos. Os outros valores passam para o seguinte: a cada {seconds} segundos."
 }

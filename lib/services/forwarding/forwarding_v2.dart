@@ -69,12 +69,15 @@ class V2Decision {
   /// Sender -> the forwarders to listen for before repeating.
   final Map<String, Set<String>> backup;
 
+  /// Sender -> every phone that repeats its messages, backups included.
+  final Map<String, Set<String>> repeaters;
+
   /// Repeating everyone because information is missing.
   final bool fallback;
   final String reason;
 
   const V2Decision(this.maxHops, this.repeat, this.backup, this.reason,
-      {this.fallback = false});
+      {this.fallback = false, this.repeaters = const {}});
 }
 
 /// Which member list someone's #T: refers to.
@@ -402,11 +405,13 @@ class ForwardingV2 {
 
     final repeat = <String>{};
     final backup = <String, Set<String>>{};
+    final repeaters = <String, Set<String>>{};
     _noRoute.clear();
     for (final s in others) {
       final roles = chooseForwarders(s, members, positions, direct);
       // The phone furthest from the sender never has a role otherwise.
       if (roles.length == phones.length) _noRoute.add(s);
+      repeaters[s] = roles.keys.toSet();
       final waits = roles[me];
       if (waits == null) continue;
       waits.isEmpty ? repeat.add(s) : backup[s] = waits;
@@ -425,7 +430,8 @@ class ForwardingV2 {
       return V2Decision(hops, null, const {},
           'Repeats everyone: more than $maxSenders senders to forward');
     }
-    return V2Decision(hops, repeat, backup, _describe(repeat, backup));
+    return V2Decision(hops, repeat, backup, _describe(repeat, backup),
+        repeaters: repeaters);
   }
 
   String _describe(Set<String> repeat, Map<String, Set<String>> backup) {

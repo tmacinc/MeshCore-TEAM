@@ -1101,5 +1101,18 @@
   "fwdV2RecordingOff": "Aus",
   "fwdV2RecordingLines": "An: {lines} Zeilen",
   "fwdV2RecordingAbout": "Speichert in einer Datei auf diesem Telefon, was gesendet, empfangen und entschieden wird. Ohne Namen und Positionen, aber mit Entfernungen.",
-  "fwdV2ShareRecordings": "Aufzeichnungen teilen ({count})"
+  "fwdV2ShareRecordings": "Aufzeichnungen teilen ({count})",
+  "fwdV2Slots": "Sendezeitfenster",
+  "fwdV2Slot": "Fenster",
+  "fwdV2SlotTime": "Zeit",
+  "fwdV2SlotSource": "Bekannt durch",
+  "fwdV2SlotAnnounced": "angekündigt",
+  "fwdV2SlotObserved": "Sendezeiten",
+  "fwdV2SlotSeenOnce": "einmal gesehen",
+  "fwdV2UseSlots": "In Zeitfenstern senden",
+  "fwdV2UseTurns": "Der Reihe nach wiederholen",
+  "fwdV2TurnsRefused": "Das Funkgerät hat die Reihenfolge der Wiederholungen nicht angenommen.",
+  "fwdV2SendsEvery": "Sendet alle {seconds} s",
+  "fwdV2NoSlotYet": "Noch kein Zeitfenster: Es wird etwa 20 bis 30 Sekunden nach dem Verbinden gewählt.",
+  "fwdV2IntervalNote": "Weiterleitung V2 funktioniert nur mit 30, 60, 120 oder 180 Sekunden. Andere Werte werden auf den nächsthöheren gesetzt: alle {seconds} Sekunden."
 }

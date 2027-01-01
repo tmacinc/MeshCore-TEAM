@@ -7,6 +7,7 @@ import 'package:meshcore_team/ble/ble_constants.dart';
 import 'package:meshcore_team/ble/ble_protocol.dart';
 import 'package:meshcore_team/models/backup_list.dart';
 import 'package:meshcore_team/models/tracker_alias.dart';
+import 'package:meshcore_team/models/turn_list.dart';
 
 /// BLE Command Builders
 /// Serializes commands to send to MeshCore companion device
@@ -411,6 +412,23 @@ class BleCommands {
     for (final (sender, behind) in list.senders) {
       writer.writeBytes(sender);
       writer.writeByte(behind);
+    }
+    return writer.toBytes();
+  }
+
+  /// Build SET_TURN_LIST command
+  /// Format: [cmd][members][3-byte prefix × members, in slot order]
+  /// [who repeats this member, 24-bit mask LE] × members
+  static Uint8List buildSetTurnList(TurnList list) {
+    final writer = BufferWriter();
+    writer.writeByte(BleConstants.cmdSetTurnList);
+    writer.writeByte(list.members.length);
+    for (final member in list.members) {
+      writer.writeBytes(member);
+    }
+    for (final mask in list.repeaters) {
+      writer.writeBytes(Uint8List.fromList(
+          [mask & 0xFF, mask >> 8 & 0xFF, mask >> 16 & 0xFF]));
     }
     return writer.toBytes();
   }
