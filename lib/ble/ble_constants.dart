@@ -79,6 +79,7 @@ class BleConstants {
   static const int cmdSetForwardList = 202;
   static const int cmdGetAutonomousSettings = 203;
   static const int cmdSetAutonomousSettings = 204;
+  static const int cmdSetBackupList = 205;
 
   // Response codes (received from device)
   static const int respOk = 0;

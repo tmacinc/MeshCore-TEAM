@@ -1,44 +1,184 @@
 // Copyright (c) 2026 tmacinc
 // Licensed under CC BY-NC-SA 4.0
 
+import 'package:flutter/foundation.dart';
+import 'package:meshcore_team/models/backup_list.dart';
 import 'package:meshcore_team/models/telemetry_event.dart';
 import 'package:meshcore_team/models/topology_event.dart';
+import 'package:meshcore_team/models/topology_message.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_strategy.dart';
-import 'package:meshcore_team/services/forwarding/forwarding_v1_strategy.dart';
+import 'package:meshcore_team/services/forwarding/forwarding_v2.dart';
 
+/// Forwarding V2 in the app: feeds [ForwardingV2] with what arrives, and turns
+/// its decisions into the lists the radio takes. Off by default; chosen on the
+/// Forwarding Debug screen.
 class TopologyForwardingStrategy implements ForwardingStrategy {
-  final ForwardingV1Strategy _fallback;
+  /// Key of the connected radio; null while it isn't known.
+  final Uint8List? Function() ownKey;
+  final Duration Function() interval;
+  final DateTime Function() now;
+
+  ForwardingV2 _v2 = ForwardingV2();
+  V2Decision? _last;
 
   TopologyForwardingStrategy({
-    required ForwardingV1Strategy fallback,
-  }) : _fallback = fallback;
+    required this.ownKey,
+    required this.interval,
+    this.now = DateTime.now,
+  });
 
   @override
   String get modeKey => 'topology';
 
-  /// Forward TEL events to the V1 fallback so its state stays current
-  /// while topology strategy is active.
-  @override
-  void onTelemetry(TelemetryEvent event) => _fallback.onTelemetry(event);
+  String? get _me {
+    final key = ownKey();
+    return key == null ? null : _hex6(key);
+  }
 
-  /// Forward topology events to the V1 fallback so its state stays current.
-  /// Actual topology-aware routing decisions are deferred to Item 10 design discussion.
+  static String _hex6(List<int> key) =>
+      key.take(6).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+
+  static Uint8List _bytes(String hex, int length) => Uint8List.fromList([
+        for (var i = 0; i < length; i++)
+          int.parse(hex.substring(2 * i, 2 * i + 2), radix: 16),
+      ]);
+
+  /// A #TEL carries no record: it comes from a tracker, or from a phone that
+  /// isn't on V2, which makes everyone repeat.
   @override
-  void onTopology(TopologyEvent event) => _fallback.onTopology(event);
+  void onTelemetry(TelemetryEvent event) {
+    final key = event.radioPublicKey;
+    _heard(
+      key == null ? null : _hex6(key),
+      event.senderName,
+      event.pathLen,
+      event.receivedAt,
+      isTracker: event.telemetry.isAutonomousDevice,
+    );
+  }
 
   @override
-  void reset() => _fallback.reset();
+  void onTopology(TopologyEvent event) {
+    final m = event.message;
+    final checksum = m.memberChecksum;
+    _heard(
+      event.senderPubKeyHex,
+      event.senderName,
+      event.pathLen,
+      event.receivedAt,
+      record: checksum == null || m.latitude == null || m.longitude == null
+          ? null
+          : V2Record(
+              latitude: m.latitude!,
+              longitude: m.longitude!,
+              memberCount: m.nodeCount,
+              flags: m.neighborBitmap,
+              checksum: checksum,
+            ),
+    );
+  }
+
+  void _heard(String? key, String name, int pathLen, DateTime at,
+      {V2Record? record, bool isTracker = false}) {
+    if (key == null) {
+      _v2.heardStranger(at, name);
+    } else if (key != _me) {
+      _v2.heard(at, key,
+          pathLen: pathLen,
+          name: name,
+          interval: interval(),
+          record: record,
+          isTracker: isTracker);
+    }
+  }
+
+  /// Number of members and the bytes that follow it in the next #T:; null
+  /// while the radio's key isn't known.
+  (int, Uint8List)? outgoingRecord() {
+    final me = _me;
+    if (me == null) return null;
+    final (members, direct) = _v2.outgoing(now(), me, interval());
+    final maxHops = _last?.maxHops ?? 0;
+    return (
+      members.length,
+      TopologyMessage.tail(
+        neighborBitmap: V2Record.flagsOf(members, direct),
+        needsForwarding: maxHops > 0,
+        maxPathObserved: maxHops > 0 ? maxHops - 1 : 0,
+        memberChecksum: V2Record.checksumOf(members),
+      ),
+    );
+  }
+
+  /// This phone's own update was sent from here, with the latest
+  /// [outgoingRecord].
+  void onSent(double latitude, double longitude) =>
+      _v2.sent(latitude, longitude);
+
+  @override
+  void reset() {
+    _v2 = ForwardingV2();
+    _last = null;
+  }
 
   @override
   ForwardingDecision compute(ForwardingStrategyInput input) {
-    final fallbackDecision = _fallback.compute(input);
+    final me = _me;
+    if (me == null) return _decision(0, 'own key not known yet');
 
-    return ForwardingDecision(
-      maxHops: fallbackDecision.maxHops,
-      prefixes: fallbackDecision.prefixes,
-      strategyMode: modeKey,
-      reason:
-          'Topology strategy skeleton active; currently falling back to ForwardingV1 until #T graph model is implemented',
-    );
+    final time = now();
+    final d = _v2.decide(time, me, interval());
+    if (d.reason != _last?.reason) debugPrint('[ForwardingV2] ${d.reason}');
+    _last = d;
+
+    final repeat = d.repeat?.toSet();
+    if (repeat == null) return _decision(d.maxHops, d.reason);
+
+    final backup =
+        _backupList(d.backup, repeat, _v2.members(time, me, interval()));
+    if (repeat.length > ForwardingV2.maxSenders) {
+      return _decision(d.maxHops, d.reason);
+    }
+    // The radio takes an empty list for "repeat everyone". Its own key stands
+    // for nobody.
+    return _decision(d.maxHops, d.reason,
+        prefixes: [for (final s in repeat.isEmpty ? [me] : repeat) _bytes(s, 6)],
+        backup: backup);
   }
+
+  /// The backups as the radio takes them. A sender it can't back up goes to
+  /// [repeat] instead: an extra repeat costs airtime, a missing one a message.
+  BackupList _backupList(Map<String, Set<String>> backups, Set<String> repeat,
+      List<String> members) {
+    final forwarders = <String>[];
+    final senders = <(Uint8List, int)>[];
+    for (final MapEntry(key: sender, value: waits) in backups.entries) {
+      // By default a message's path holds one byte of each radio's key. If two
+      // members share it, the radio could take one's repeat for the other's.
+      final lookalike = waits.any((f) => members
+          .any((m) => m != f && m.substring(0, 2) == f.substring(0, 2)));
+      final added = waits.where((f) => !forwarders.contains(f)).toList();
+      if (lookalike ||
+          forwarders.length + added.length > BackupList.maxForwarders ||
+          senders.length == BackupList.maxSenders) {
+        repeat.add(sender);
+        continue;
+      }
+      forwarders.addAll(added);
+      final mask =
+          waits.fold(0, (bits, f) => bits | 1 << forwarders.indexOf(f));
+      senders.add((_bytes(sender, 6), mask));
+    }
+    return BackupList([for (final f in forwarders) _bytes(f, 3)], senders);
+  }
+
+  ForwardingDecision _decision(int maxHops, String reason,
+          {List<Uint8List> prefixes = const [], BackupList? backup}) =>
+      ForwardingDecision(
+        maxHops: maxHops,
+        prefixes: prefixes,
+        strategyMode: modeKey,
+        reason: reason,
+        backup: backup ?? const BackupList([], []),
+      );
 }

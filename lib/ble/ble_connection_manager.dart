@@ -91,6 +91,12 @@ class BleConnectionManager extends ChangeNotifier {
   String? get deviceAddress => _deviceAddress;
   Stream<Uint8List> get receivedFrames => _receivedFramesController.stream;
 
+  /// Android: position in each #T: the native sender has sent.
+  Stream<(double, double)> get nativeTopologySent =>
+      _nativeTopologySentController.stream;
+  final _nativeTopologySentController =
+      StreamController<(double, double)>.broadcast();
+
   bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
   bool get _useFbp => !_isAndroid; // flutter_blue_plus handles iOS and Linux
 
@@ -699,6 +705,12 @@ class BleConnectionManager extends ChangeNotifier {
         if (status is Map) {
           debugPrint('[BleManager] ⬅️ status event: $status');
           _applyStatus(status.cast<String, dynamic>());
+        }
+        break;
+      case 'topology_sent':
+        final lat = event['latitude'], lon = event['longitude'];
+        if (lat is double && lon is double) {
+          _nativeTopologySentController.add((lat, lon));
         }
         break;
       case 'log':

@@ -32,8 +32,6 @@ import 'package:meshcore_team/models/channel.dart' show ChannelDataKind;
 import 'package:meshcore_team/models/telemetry_event.dart';
 import 'package:meshcore_team/models/topology_event.dart';
 import 'package:meshcore_team/models/topology_message.dart';
-import 'package:meshcore_team/models/network_topology.dart';
-import 'package:meshcore_team/services/neighbor_tracker.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:meshcore_team/l10n/app_localizations.dart';
 import 'package:meshcore_team/models/app_language.dart';
@@ -59,8 +57,6 @@ class MessageRepository {
   final MessageNotificationService _notificationService;
   final SettingsService _settingsService;
   final PeerDirectory _peers;
-  final NetworkTopology _networkTopology;
-  final NeighborTracker _neighborTracker;
   final Uuid _uuid = const Uuid();
 
   // Frame subscriptions
@@ -134,11 +130,7 @@ class MessageRepository {
     required MessageNotificationService notificationService,
     required SettingsService settingsService,
     required PeerDirectory peerDirectory,
-    NetworkTopology? networkTopology,
-    NeighborTracker? neighborTracker,
-  })  : _networkTopology = networkTopology ?? NetworkTopology(),
-        _neighborTracker = neighborTracker ?? NeighborTracker(),
-        _bleManager = bleManager,
+  })  : _bleManager = bleManager,
         _bleService = bleService,
         _database = database,
         _messagesDao = messagesDao,
@@ -799,7 +791,7 @@ class MessageRepository {
         return;
       }
 
-      // #T: topology messages (v2 telemetry): update graph model + contact DB.
+      // #T: topology messages (v2 telemetry): forwarding strategy + contact DB.
       if (TopologyMessage.isTopologyMessage(messageContent)) {
         final key =
             'topo:$senderName:${response.channelIndex}:${messageContent.hashCode}';
@@ -1560,12 +1552,6 @@ class MessageRepository {
       debugPrint(
           '[TELREC] 👤 Matched contact name=\'${contact.name}\' hops=$pathLen channelIdx=$receivedChannelIdx');
 
-      // Track as direct neighbor for outbound #T: bitmap.
-      if (pathLen == 0) {
-        _neighborTracker.onPacketReceived(_bytesToHex(
-            Uint8List.fromList(contact.publicKey.take(6).toList())));
-      }
-
       await _contactsDao.upsertContact(ContactsCompanion(
         publicKey: drift.Value(contact.publicKey),
         hash: drift.Value(contact.hash),
@@ -2078,33 +2064,19 @@ class MessageRepository {
     final peer = sender.resolution.peer;
     final contact = sender.resolution.contact;
 
-    // The graph is keyed by public key, so it needs the sender's key; the
-    // contact doesn't have to be on this radio.
+    // Emit to forwarding strategies. The contact doesn't have to be on this
+    // radio.
     final radioKey = peer.radioPublicKey;
-    if (radioKey != null) {
+    _topologyStreamController.add(TopologyEvent(
+      senderName: senderName,
       // 12-char lowercase hex = first 6 bytes of the sender's public key.
-      final pubKeyHex12 =
-          _bytesToHex(Uint8List.fromList(radioKey.take(6).toList()));
-
-      // Update graph — before emitting event so listeners see current neighbors.
-      _networkTopology.updateFromTelemetry(
-          pubKeyHex12, msg.neighborBitmap, msg.nodeCount);
-
-      final neighbors = _networkTopology.getNeighbors(pubKeyHex12);
-
-      // Track as direct neighbor for outbound #T: bitmap.
-      if (pathLen == 0) _neighborTracker.onPacketReceived(pubKeyHex12);
-
-      // Emit topology event to strategy layer.
-      _topologyStreamController.add(TopologyEvent(
-        senderName: senderName,
-        senderPubKeyHex: pubKeyHex12,
-        message: msg,
-        neighbors: neighbors,
-        pathLen: pathLen,
-        receivedAt: DateTime.fromMillisecondsSinceEpoch(nowMs),
-      ));
-    }
+      senderPubKeyHex: radioKey == null
+          ? null
+          : _bytesToHex(Uint8List.fromList(radioKey.take(6).toList())),
+      message: msg,
+      pathLen: pathLen,
+      receivedAt: DateTime.fromMillisecondsSinceEpoch(nowMs),
+    ));
 
     if (contact != null) {
       // DB update — same contact fields as #TEL: handler.

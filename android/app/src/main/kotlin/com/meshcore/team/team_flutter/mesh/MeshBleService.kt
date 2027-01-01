@@ -1866,6 +1866,16 @@ class MeshBleService : Service() {
         }
 
         enqueueFrameInternal(frame)
+        if (useTopology) {
+            // Forwarding V2 (Dart) compares distances from the position last sent.
+            MeshBleEventBus.send(
+                mapOf(
+                    "type" to "topology_sent",
+                    "latitude" to location.latitude,
+                    "longitude" to location.longitude,
+                )
+            )
+        }
         telemetryLogI(
             "[TELSEND] queued",
             mapOf(

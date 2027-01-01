@@ -9,7 +9,6 @@ import 'package:meshcore_team/database/database.dart';
 import 'package:meshcore_team/database/daos/contacts_dao.dart';
 import 'package:meshcore_team/database/daos/channels_dao.dart';
 import 'package:meshcore_team/models/app_settings.dart';
-import 'package:meshcore_team/models/network_topology.dart';
 import 'package:meshcore_team/models/topology_event.dart';
 import 'package:meshcore_team/database/daos/peers_dao.dart';
 import 'package:meshcore_team/models/team_map_visibility.dart';
@@ -39,7 +38,6 @@ class ForwardingPolicyService extends ChangeNotifier {
 
   late final ForwardingV1Strategy _v1Strategy;
   late final TopologyForwardingStrategy _topologyStrategy;
-  late final NetworkTopology _networkTopology;
 
   bool _started = false;
   String? _activeCompanionKey;
@@ -79,6 +77,10 @@ class ForwardingPolicyService extends ChangeNotifier {
   DateTime? _lastAppliedAt;
   DateTime? get lastAppliedAt => _lastAppliedAt;
 
+  /// Whether the radio took the last backup list; null if none was sent.
+  bool? _backupListAccepted;
+  bool? get backupListAccepted => _backupListAccepted;
+
   String? _lastPolicyError;
   String? get lastPolicyError => _lastPolicyError;
 
@@ -92,6 +94,28 @@ class ForwardingPolicyService extends ChangeNotifier {
   /// broadcast in the next outgoing #TEL packet.
   bool get currentNeedsForwarding => _v1Strategy.currentNeedsForwarding;
   int get currentMaxPathObserved => _v1Strategy.currentMaxPathObserved;
+
+  /// Number of members and the bytes after it for the next outgoing #T:;
+  /// null if this phone doesn't send #T: now.
+  (int, Uint8List)? get topologyRecord =>
+      _lastAppliedStrategy == ForwardingAlgorithmMode.topology
+          ? _topologyStrategy.outgoingRecord()
+          : null;
+
+  /// Called for each #T: of our own, with the position in it.
+  void onTopologySent(double latitude, double longitude) =>
+      _topologyStrategy.onSent(latitude, longitude);
+
+  /// The Android sender keeps a copy of [topologyRecord]: tell it when that
+  /// changes.
+  String _lastRecord = '';
+  void _notifyIfRecordChanged() {
+    final record = topologyRecord;
+    final text = record == null ? '' : '${record.$1}:${record.$2}';
+    if (text == _lastRecord) return;
+    _lastRecord = text;
+    notifyListeners();
+  }
 
   bool get isPolicyEngineActive => _shouldRun;
   String get forwardingMode => _currentForwardingMode();
@@ -111,23 +135,28 @@ class ForwardingPolicyService extends ChangeNotifier {
     required PeerDirectory peerDirectory,
     required MessageRepository messageRepository,
     required AppDatabase database,
-    required NetworkTopology networkTopology,
   })  : _settings = settings,
         _connectionViewModel = connectionViewModel,
         _contactsDao = contactsDao,
         _peers = peerDirectory,
         _messageRepository = messageRepository,
-        _database = database,
-        _networkTopology = networkTopology {
+        _database = database {
     _v1Strategy = ForwardingV1Strategy(
       onStateChanged: _onStrategyStateChanged,
     );
-    _topologyStrategy = TopologyForwardingStrategy(fallback: _v1Strategy);
+    _topologyStrategy = TopologyForwardingStrategy(
+      ownKey: () => _connectionViewModel.deviceCapabilities?.publicKey,
+      interval: () =>
+          Duration(seconds: _settings.settings.telemetryIntervalSeconds),
+    );
   }
+
+  late ForwardingStrategy _strategyInUse;
 
   void start() {
     if (_started) return;
     _started = true;
+    _strategyInUse = _resolveStrategy();
 
     _settings.addListener(_onSettingsChanged);
     _connectionViewModel.addListener(_onConnectionChanged);
@@ -154,6 +183,7 @@ class ForwardingPolicyService extends ChangeNotifier {
 
   void _onTelemetryEvent(TelemetryEvent event) {
     _resolveStrategy().onTelemetry(event);
+    _notifyIfRecordChanged();
     if (_shouldRun) {
       unawaited(_applyPolicyIfNeeded(trigger: 'telemetry'));
     }
@@ -161,6 +191,7 @@ class ForwardingPolicyService extends ChangeNotifier {
 
   void _onTopologyEvent(TopologyEvent event) {
     _resolveStrategy().onTopology(event);
+    _notifyIfRecordChanged();
     if (_shouldRun) {
       unawaited(_applyPolicyIfNeeded(trigger: 'topology'));
     }
@@ -171,6 +202,11 @@ class ForwardingPolicyService extends ChangeNotifier {
   }
 
   void _onSettingsChanged() {
+    final strategy = _resolveStrategy();
+    if (!identical(strategy, _strategyInUse)) {
+      // It has heard nothing while the other one was in use.
+      _strategyInUse = strategy..reset();
+    }
     _rebuildMapVisibleKeys();
     _refreshLifecycle(trigger: 'settings');
   }
@@ -275,6 +311,7 @@ class ForwardingPolicyService extends ChangeNotifier {
     if (_periodicTimer != null) return;
     _periodicTimer = Timer.periodic(_periodicInterval, (_) {
       unawaited(_applyPolicyIfNeeded(trigger: 'periodic'));
+      _notifyIfRecordChanged();
     });
   }
 
@@ -298,7 +335,6 @@ class ForwardingPolicyService extends ChangeNotifier {
     _lastPolicyError = null;
     _lastAppliedStrategy = ForwardingAlgorithmMode.forwardingV1;
     _resolveStrategy().reset();
-    _networkTopology.clear();
     notifyListeners();
 
     if (companionKey == null || companionKey.isEmpty) {
@@ -394,6 +430,14 @@ class ForwardingPolicyService extends ChangeNotifier {
       return;
     }
 
+    // Before the forward list: a sender moving from that list to this one is
+    // then never on neither. Firmware without backups refuses it; forwarders
+    // work all the same.
+    final backup = decision.backup;
+    if (backup != null) {
+      _backupListAccepted = await _connectionViewModel.setBackupList(backup);
+    }
+
     final forwardListOk =
         await _connectionViewModel.setForwardList(decision.prefixes);
     if (!forwardListOk) {
@@ -457,7 +501,11 @@ class ForwardingPolicyService extends ChangeNotifier {
             .map((value) => value.toRadixString(16).padLeft(2, '0'))
             .join())
         .join(',');
-    return '${decision.strategyMode}|${decision.maxHops}|$prefixHex';
+    final backup = decision.backup;
+    final backups = backup == null
+        ? ''
+        : '|${backup.forwarders}|${backup.senders}';
+    return '${decision.strategyMode}|${decision.maxHops}|$prefixHex$backups';
   }
 
   @override

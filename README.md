@@ -263,7 +263,7 @@ See [ios/TODO.md](ios/TODO.md) for the detailed iOS parity checklist.
 
 Planned features and improvements (see also the [issues tracker](../../issues)):
 
-- **Forwarding V2** — topology-aware routing using the mesh graph model (`#T:` topology events). V2 will build a real-time network graph and use it to compute targeted forward lists (`SET_FORWARD_LIST`) instead of relying solely on `maxHops`. The topology strategy skeleton is in place and currently falls back to V1; the graph model and prefix-based routing logic are next.
+- **Forwarding V2** — topology-aware routing using the mesh graph model (`#T:` topology events). Each phone reports which teammates it hears directly, and each radio repeats only the teammates it is the chosen forwarder for (`SET_FORWARD_LIST`) or backs up (`SET_BACKUP_LIST`). When information is missing or old, everyone repeats, as in V1. It is being tested: V1 stays the default, and V2 can only be selected on the Forwarding Debug screen of debug and beta builds.
 - **iOS background reliability** — Core Bluetooth state restoration is now enabled (shipped in v1.1.5); continued work on background BLE persistence and the Always-location upgrade flow for background tracking.
 - Topology map visualization — display the mesh network graph on the map screen
 - Multi-companion device switching

@@ -37,8 +37,6 @@ import 'ble/reconnection_manager.dart';
 import 'repositories/contact_repository.dart';
 import 'repositories/channel_repository.dart';
 import 'repositories/message_repository.dart';
-import 'models/network_topology.dart';
-import 'services/neighbor_tracker.dart';
 import 'viewmodels/connection_viewmodel.dart';
 import 'services/companion_location_service.dart';
 import 'services/telemetry_send_service.dart';
@@ -258,9 +256,6 @@ Future<void> _runAppStartup() async {
     // flag is set for databases that predate it.
     unawaited(channelRepository.markTrackingChannelAsTeam());
 
-    final networkTopology = NetworkTopology();
-    final neighborTracker = NeighborTracker();
-
     final messageRepository = MessageRepository(
       bleManager: bleManager,
       bleService: bleService,
@@ -272,8 +267,6 @@ Future<void> _runAppStartup() async {
       notificationService: messageNotificationService,
       settingsService: settingsService,
       peerDirectory: peerDirectory,
-      networkTopology: networkTopology,
-      neighborTracker: neighborTracker,
     );
     print('✅ Repositories initialized');
 
@@ -299,7 +292,6 @@ Future<void> _runAppStartup() async {
       peerDirectory: peerDirectory,
       messageRepository: messageRepository,
       database: database,
-      networkTopology: networkTopology,
     )..start();
 
     // Companion vs phone position for the whole app (map + telemetry). Must
@@ -316,8 +308,6 @@ Future<void> _runAppStartup() async {
       channelsDao: database.channelsDao,
       connectionViewModel: connectionViewModel,
       companionLocation: companionLocationService,
-      networkTopology: networkTopology,
-      neighborTracker: neighborTracker,
       forwardingPolicy: forwardingPolicyService,
     )..start();
 

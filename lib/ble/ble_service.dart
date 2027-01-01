@@ -27,6 +27,8 @@ class BleService extends ChangeNotifier {
   String? get deviceName => _connectionManager.deviceName;
   String? get deviceAddress => _connectionManager.deviceAddress;
   SelfInfoResponse? get selfInfo => _selfInfo;
+  Stream<(double, double)> get nativeTopologySent =>
+      _connectionManager.nativeTopologySent;
 
   BleService({
     required BleConnectionManager connectionManager,

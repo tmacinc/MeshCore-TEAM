@@ -13,8 +13,6 @@ import 'package:meshcore_team/database/database.dart';
 import 'package:meshcore_team/models/channel.dart' show ChannelDataKind;
 import 'package:meshcore_team/models/telemetry_message.dart';
 import 'package:meshcore_team/models/topology_message.dart';
-import 'package:meshcore_team/models/network_topology.dart';
-import 'package:meshcore_team/services/neighbor_tracker.dart';
 import 'package:meshcore_team/services/phone_battery_service.dart';
 import 'package:meshcore_team/models/app_settings.dart';
 import 'package:meshcore_team/services/companion_location_service.dart';
@@ -50,11 +48,10 @@ class TelemetrySendService extends ChangeNotifier {
   final ConnectionViewModel _connectionViewModel;
   final CompanionLocationService _companionLocation;
   final PhoneBatteryService _phoneBatteryService;
-  final NetworkTopology _networkTopology;
-  final NeighborTracker _neighborTracker;
   final ForwardingPolicyService? _forwardingPolicy;
 
   StreamSubscription<Position>? _positionSub;
+  StreamSubscription<(double, double)>? _nativeSentSub;
   Timer? _periodicTimer;
 
   double? _phoneLatitude;
@@ -84,8 +81,6 @@ class TelemetrySendService extends ChangeNotifier {
     required ConnectionViewModel connectionViewModel,
     required CompanionLocationService companionLocation,
     PhoneBatteryService? phoneBatteryService,
-    NetworkTopology? networkTopology,
-    NeighborTracker? neighborTracker,
     ForwardingPolicyService? forwardingPolicy,
   })  : _settings = settings,
         _bleService = bleService,
@@ -93,8 +88,6 @@ class TelemetrySendService extends ChangeNotifier {
         _connectionViewModel = connectionViewModel,
         _companionLocation = companionLocation,
         _phoneBatteryService = phoneBatteryService ?? PhoneBatteryService(),
-        _networkTopology = networkTopology ?? NetworkTopology(),
-        _neighborTracker = neighborTracker ?? NeighborTracker(),
         _forwardingPolicy = forwardingPolicy;
 
   void start() {
@@ -106,6 +99,10 @@ class TelemetrySendService extends ChangeNotifier {
     _connectionViewModel.addListener(_onBatteryChanged);
     _companionLocation.addListener(_onCompanionLocationChanged);
     _forwardingPolicy?.addListener(_onForwardingPolicyChanged);
+    if (!kIsWeb && Platform.isAndroid) {
+      _nativeSentSub = _bleService.nativeTopologySent.listen(
+          (at) => _forwardingPolicy?.onTopologySent(at.$1, at.$2));
+    }
 
     _watchTrackingChannel();
     _applyConfigAndMaybeStart();
@@ -334,15 +331,10 @@ class TelemetrySendService extends ChangeNotifier {
     }
 
     // Resolve topology data for current forwarding strategy.
-    final strategyMode = _forwardingPolicy?.lastAppliedStrategy ??
-        ForwardingAlgorithmMode.forwardingV1;
-    Uint8List? neighborBitmap;
-    int nodeCount = 0;
-    if (strategyMode == ForwardingAlgorithmMode.topology) {
-      final myNeighbors = _neighborTracker.getMyNeighbors();
-      neighborBitmap = _networkTopology.buildNeighborBitmap(myNeighbors);
-      nodeCount = _networkTopology.getNodeCount();
-    }
+    final record = _forwardingPolicy?.topologyRecord;
+    final strategyMode = record != null
+        ? ForwardingAlgorithmMode.topology
+        : ForwardingAlgorithmMode.forwardingV1;
 
     try {
       await _nativeTelemetryChannel.invokeMethod('configureNativeTelemetry', {
@@ -355,8 +347,8 @@ class TelemetrySendService extends ChangeNotifier {
         'maxPathObserved': _forwardingPolicy?.currentMaxPathObserved ?? 0,
         'locationSource': _settings.settings.locationSource,
         'strategyMode': strategyMode,
-        'neighborBitmap': neighborBitmap,
-        'nodeCount': nodeCount,
+        'neighborBitmap': record?.$2,
+        'nodeCount': record?.$1 ?? 0,
       });
       debugPrint('[TelemetrySend] ✅ Native telemetry configured '
           '(channelIndex=${channel.channelIndex}, strategy=$strategyMode)');
@@ -572,21 +564,17 @@ class TelemetrySendService extends ChangeNotifier {
     final phoneBatteryMv = await _getPhoneBatteryMvCached();
 
     // Choose telemetry format based on the active forwarding strategy.
-    final useTopologyFormat = _forwardingPolicy?.lastAppliedStrategy ==
-        ForwardingAlgorithmMode.topology;
+    final record = _forwardingPolicy?.topologyRecord;
 
     final String message;
-    if (useTopologyFormat) {
-      final myNeighbors = _neighborTracker.getMyNeighbors();
-      final bitmap = _networkTopology.buildNeighborBitmap(myNeighbors);
-      final nodeCount = _networkTopology.getNodeCount();
+    if (record != null) {
       message = TopologyMessage.createBinary(
         latitude: latitude,
         longitude: longitude,
         companionBatteryMilliVolts: _lastCompanionBatteryMv,
         phoneBatteryMilliVolts: phoneBatteryMv,
-        neighborBitmap: bitmap,
-        nodeCount: nodeCount,
+        neighborBitmap: record.$2,
+        nodeCount: record.$1,
       );
     } else {
       message = TelemetryMessage.createBinary(
@@ -608,6 +596,7 @@ class TelemetrySendService extends ChangeNotifier {
 
     _lastSendTime = now;
     _lastSentLocation = (latitude, longitude);
+    if (record != null) _forwardingPolicy?.onTopologySent(latitude, longitude);
 
     if (resetPeriodicTimer) {
       _restartPeriodicTimer();
@@ -657,6 +646,7 @@ class TelemetrySendService extends ChangeNotifier {
   void dispose() {
     _stopInternal();
     _trackingChannelSub?.cancel();
+    _nativeSentSub?.cancel();
 
     if (_started) {
       _settings.removeListener(_onSettingsChanged);

@@ -100,7 +100,8 @@ class DebugLogService extends ChangeNotifier {
       return LogCategory.error;
     }
     if (message.startsWith('[ForwardingPolicy]') ||
-        message.startsWith('[ForwardingV1]')) {
+        message.startsWith('[ForwardingV1]') ||
+        message.startsWith('[ForwardingV2]')) {
       return LogCategory.forwarding;
     }
     if (message.startsWith('[ConnectionVM] 📡') ||

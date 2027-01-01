@@ -86,7 +86,7 @@ class TelemetryMessage {
     payload[8] = _encodeBatteryVoltage(companionBatteryMilliVolts);
     payload[9] = _encodeBatteryVoltage(phoneBatteryMilliVolts);
 
-    payload[10] = _encodeForwardingStatus(
+    payload[10] = encodeForwardingStatus(
         needsForwarding: needsForwarding, maxPathObserved: maxPathObserved);
 
     // Unpadded Base64 keeps payload compact and avoids transport truncation on 0x00.
@@ -164,7 +164,7 @@ class TelemetryMessage {
     return _batteryVoltageMinMv + ((value - 2) * _batteryStepMv);
   }
 
-  static int _encodeForwardingStatus({
+  static int encodeForwardingStatus({
     required bool needsForwarding,
     required int maxPathObserved,
   }) {

@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
+import 'package:meshcore_team/models/telemetry_message.dart';
 
 /// #T: topology telemetry message (v2 format).
 ///
@@ -14,12 +15,15 @@ import 'package:flutter/foundation.dart';
 ///   [phoneBatt:1B,     same encoding]
 ///   [nodeCount:1B,     total known network size — determines bitmap length]
 ///   [neighborBitmap:ceil(nodeCount/8)B, raw bits — no offset needed under base64]
+///   [fwdStatus:1B, same as in #TEL:]    forwarding V2 only; older apps ignore
+///   [memberChecksum:1B]                 bytes after the bitmap
 ///
 /// Base64 transport avoids null-byte (0x00) truncation by C-string firmware
 /// layers, matching the approach used by #TEL: (v1).
 ///
-/// The bitmap bit positions correspond to indices in the globally sorted
-/// lexicographic pub_key_prefix list maintained by [NetworkTopology].
+/// Bit i of the bitmap is the i-th of the sender's members, sorted by the
+/// first 6 bytes of their keys. The checksum (see V2Record.checksumOf) tells
+/// the receiver whether it has the same list.
 class TopologyMessage {
   static const String prefix = '#T:';
 
@@ -41,6 +45,9 @@ class TopologyMessage {
   /// of the sender.
   final Uint8List neighborBitmap;
 
+  /// Null if the sender isn't on forwarding V2.
+  final int? memberChecksum;
+
   const TopologyMessage({
     required this.latitude,
     required this.longitude,
@@ -48,6 +55,7 @@ class TopologyMessage {
     required this.phoneBatteryMilliVolts,
     required this.nodeCount,
     required this.neighborBitmap,
+    this.memberChecksum,
   });
 
   static bool isTopologyMessage(String text) => text.startsWith(prefix);
@@ -86,16 +94,32 @@ class TopologyMessage {
         phoneBatteryMilliVolts: _decodeBattery(phoneEncoded),
         nodeCount: nodeCount,
         neighborBitmap: neighborBitmap,
+        memberChecksum:
+            raw.length >= 13 + bitmapSize ? raw[12 + bitmapSize] : null,
       );
     } catch (_) {
       return null;
     }
   }
 
-  /// Build a #T: binary string from position + pre-built neighbor bitmap.
+  /// The bytes after nodeCount on forwarding V2: bitmap, forwarding status and
+  /// checksum. The Android sender is given these to append as they are.
+  static Uint8List tail({
+    required Uint8List neighborBitmap,
+    required bool needsForwarding,
+    required int maxPathObserved,
+    required int memberChecksum,
+  }) =>
+      Uint8List.fromList([
+        ...neighborBitmap,
+        TelemetryMessage.encodeForwardingStatus(
+            needsForwarding: needsForwarding, maxPathObserved: maxPathObserved),
+        memberChecksum,
+      ]);
+
+  /// Build a #T: binary string from position + everything after nodeCount
+  /// ([tail], or just the bitmap).
   ///
-  /// [neighborBitmap] and [nodeCount] must be obtained from
-  /// [NetworkTopology.buildNeighborBitmap] and [NetworkTopology.getNodeCount].
   /// Returns a Base64-encoded string suitable for BLE channel message transport.
   static String createBinary({
     required double latitude,

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'dart:convert';
 import 'package:meshcore_team/ble/ble_constants.dart';
 import 'package:meshcore_team/ble/ble_protocol.dart';
+import 'package:meshcore_team/models/backup_list.dart';
 import 'package:meshcore_team/models/tracker_alias.dart';
 
 /// BLE Command Builders
@@ -393,6 +394,24 @@ class BleCommands {
     final writer = BufferWriter();
     writer.writeByte(BleConstants.cmdSetMaxHops);
     writer.writeByte(maxHops);
+    return writer.toBytes();
+  }
+
+  /// Build SET_BACKUP_LIST command
+  /// Format: [cmd][forwarders][senders][3-byte prefix × forwarders]
+  /// ([6-byte prefix][bit mask of forwarders]) × senders
+  static Uint8List buildSetBackupList(BackupList list) {
+    final writer = BufferWriter();
+    writer.writeByte(BleConstants.cmdSetBackupList);
+    writer.writeByte(list.forwarders.length);
+    writer.writeByte(list.senders.length);
+    for (final forwarder in list.forwarders) {
+      writer.writeBytes(forwarder);
+    }
+    for (final (sender, behind) in list.senders) {
+      writer.writeBytes(sender);
+      writer.writeByte(behind);
+    }
     return writer.toBytes();
   }
 

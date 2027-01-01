@@ -12,17 +12,12 @@ class TopologyEvent {
   /// Display name of the sender as reported in the channel message.
   final String senderName;
 
-  /// 12-char lowercase hex (first 6 bytes of the sender's public key).
-  /// Used as the node identifier in [NetworkTopology].
-  final String senderPubKeyHex;
+  /// 12-char lowercase hex (first 6 bytes of the sender's public key), or null
+  /// for a sender only known by name.
+  final String? senderPubKeyHex;
 
   /// Parsed topology payload including the raw neighbor bitmap and position.
   final TopologyMessage message;
-
-  /// Direct neighbors of the sender decoded from the bitmap after the topology
-  /// graph was updated. May be empty if the sorted prefix list is not yet
-  /// fully converged.
-  final Set<String> neighbors;
 
   /// Number of hops the packet took to reach this device (0 = direct).
   final int pathLen;
@@ -34,7 +29,6 @@ class TopologyEvent {
     required this.senderName,
     required this.senderPubKeyHex,
     required this.message,
-    required this.neighbors,
     required this.pathLen,
     required this.receivedAt,
   });
