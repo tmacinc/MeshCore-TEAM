@@ -306,6 +306,7 @@ class ForwardingPolicyService extends ChangeNotifier {
       'interval': intervalSeconds,
       'slots': _settings.settings.v2SlotsEnabled,
       'turns': _settings.settings.v2TurnsEnabled,
+      'discovery': _settings.settings.fastDiscoveryInUse,
     });
   }
 

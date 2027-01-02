@@ -4098,6 +4098,12 @@ abstract class AppLocalizations {
   /// **'Repeat in turns'**
   String get fwdV2UseTurns;
 
+  /// No description provided for @fwdV2UseFastDiscovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast discovery'**
+  String get fwdV2UseFastDiscovery;
+
   /// No description provided for @fwdV2TurnsRefused.
   ///
   /// In en, this message translates to:

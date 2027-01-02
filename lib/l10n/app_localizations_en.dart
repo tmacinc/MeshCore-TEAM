@@ -2412,6 +2412,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fwdV2UseTurns => 'Repeat in turns';
 
   @override
+  String get fwdV2UseFastDiscovery => 'Fast discovery';
+
+  @override
   String get fwdV2TurnsRefused =>
       'The radio didn\'t accept the order of repeats.';
 

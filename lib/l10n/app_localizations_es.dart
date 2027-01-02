@@ -2443,6 +2443,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get fwdV2UseTurns => 'Repetir por orden';
 
   @override
+  String get fwdV2UseFastDiscovery => 'Detección rápida';
+
+  @override
   String get fwdV2TurnsRefused =>
       'La radio no aceptó el orden de las repeticiones.';
 

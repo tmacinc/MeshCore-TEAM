@@ -33,6 +33,9 @@ import 'package:meshcore_team/viewmodels/connection_viewmodel.dart';
 ///   who joined between events still learn our alias.
 /// - **Request**: another member asked us to identify ourselves.
 ///
+/// With fast discovery (forwarding V2), one advert goes out shortly after
+/// connecting, so that it is already there when the first `#CAP:` names us.
+///
 /// Also answers `#CAP:R:` advert requests aimed at this radio.
 class CapabilityPublisher {
   static const Duration _discoveryDelay = Duration(minutes: 2);
@@ -40,6 +43,9 @@ class CapabilityPublisher {
   static const Duration _slotSpread = Duration(seconds: 10);
   static const Duration _periodicInterval = Duration(minutes: 60);
   static const Duration _periodicJitter = Duration(minutes: 5);
+
+  /// Longest wait before the advert of fast discovery.
+  static const Duration _firstAdvertSpread = Duration(seconds: 5);
 
   /// Spread on replies to an advert request. Everyone who can't resolve a
   /// sender hears the same packet at the same instant, so an immediate reply
@@ -72,6 +78,11 @@ class CapabilityPublisher {
   Timer? _changeTimer;
   Timer? _periodicTimer;
   Timer? _respondTimer;
+  Timer? _firstAdvertTimer;
+
+  /// Radio and tracking channel already advertised for since the app started,
+  /// so that a reconnect doesn't advertise again.
+  final Set<String> _advertisedFor = {};
   DateTime? _lastRespondedAt;
   StreamSubscription<CapabilityRequest>? _requestSub;
 
@@ -119,6 +130,7 @@ class CapabilityPublisher {
     _changeTimer?.cancel();
     _periodicTimer?.cancel();
     _respondTimer?.cancel();
+    _firstAdvertTimer?.cancel();
     _contactsSub?.cancel();
     _companionKeySub?.cancel();
     _requestSub?.cancel();
@@ -271,6 +283,7 @@ class CapabilityPublisher {
   }
 
   void _scheduleChangePublish() {
+    _scheduleFirstAdvert();
     // Debounce: reset on every change within the window.
     _changeTimer?.cancel();
     // The first #CAP picks the CAP slot. Phones turned on together must not
@@ -282,6 +295,25 @@ class CapabilityPublisher {
       _changeTimer = null;
       _publish(trigger: 'change');
     });
+  }
+
+  /// Fast discovery: one advert for everyone, when this radio is first used
+  /// with this tracking channel.
+  void _scheduleFirstAdvert() {
+    if (!_settings.settings.fastDiscoveryInUse) return;
+    if (_firstAdvertTimer?.isActive ?? false) return;
+    _firstAdvertTimer = Timer(
+      Duration(milliseconds: _random.nextInt(_firstAdvertSpread.inMilliseconds)),
+      () async {
+        final key = _selfKeyPrefix();
+        final channel = await _channelToPublishOn('first advert');
+        if (key == null || channel == null) return;
+        final use = '$key|${channel.hash}';
+        if (!_advertisedFor.add(use)) return;
+        debugPrint('[CapabilityPublisher] 📣 Advertising once to the team');
+        if (!await _bleService.sendSelfAdvert()) _advertisedFor.remove(use);
+      },
+    );
   }
 
   /// Refreshes what members know about us, and gives
@@ -341,11 +373,12 @@ class CapabilityPublisher {
 
   // --- Publish ---
 
-  Future<void> _publish({required String trigger, bool force = false}) async {
+  /// The tracking channel, or null while this phone has nothing to announce.
+  Future<ChannelData?> _channelToPublishOn(String trigger) async {
     if (!_connectionViewModel.isConnected) {
       debugPrint(
           '[CapabilityPublisher] ⏭️ Skip publish ($trigger): not connected');
-      return;
+      return null;
     }
 
     // A tracker radio announces itself with its own #CAP: (F-002). Ours would
@@ -353,35 +386,41 @@ class CapabilityPublisher {
     if (_connectionViewModel.currentAutonomousEnabled == true) {
       debugPrint(
           '[CapabilityPublisher] ⏭️ Skip publish ($trigger): the radio is a tracker');
-      return;
+      return null;
     }
 
     final channelHashHex = _settings.settings.telemetryChannelHash;
     if (channelHashHex == null || channelHashHex.isEmpty) {
       debugPrint(
           '[CapabilityPublisher] ⏭️ Skip publish ($trigger): no telemetry channel');
-      return;
+      return null;
     }
 
     final channelHash = parseTrackingChannelHash(channelHashHex);
-    if (channelHash == null) return;
+    if (channelHash == null) return null;
 
     final channel = await _channelsDao.getChannelByHash(channelHash);
     if (channel == null) {
       debugPrint(
           '[CapabilityPublisher] ⏭️ Skip publish ($trigger): channel not found');
-      return;
+      return null;
     }
     if (!channel.canBeTrackingChannel) {
       debugPrint(
           '[CapabilityPublisher] ⏭️ Skip publish ($trigger): channel is public or hashtag');
-      return;
+      return null;
     }
     if (!channel.isOnRadio) {
       debugPrint(
           '[CapabilityPublisher] ⏭️ Skip publish ($trigger): channel is not on this radio');
-      return;
+      return null;
     }
+    return channel;
+  }
+
+  Future<void> _publish({required String trigger, bool force = false}) async {
+    final channel = await _channelToPublishOn(trigger);
+    if (channel == null) return;
 
     forwardingPolicy?.chooseSlot();
     _announcedSlot = forwardingPolicy?.slot;
@@ -391,7 +430,7 @@ class CapabilityPublisher {
     // the signature: a rename or an alias change has to reach the team even
     // though the flags are unchanged.
     final signature =
-        '${msg.flags}|${msg.slot}|${msg.radioKeyPrefix}|${msg.alias}|${_connectionViewModel.deviceName}|$channelHash';
+        '${msg.flags}|${msg.slot}|${msg.radioKeyPrefix}|${msg.alias}|${_connectionViewModel.deviceName}|${channel.hash}';
     if (!force && signature == _lastPublishedSignature) {
       debugPrint(
           '[CapabilityPublisher] ⏭️ Skip publish ($trigger): nothing changed');

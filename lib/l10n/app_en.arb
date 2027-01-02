@@ -1535,6 +1535,7 @@
   "fwdV2SlotSeenOnce": "seen once",
   "fwdV2UseSlots": "Send in slots",
   "fwdV2UseTurns": "Repeat in turns",
+  "fwdV2UseFastDiscovery": "Fast discovery",
   "fwdV2TurnsRefused": "The radio didn't accept the order of repeats.",
   "fwdV2SendsEvery": "Sends every {seconds} s",
   "@fwdV2SendsEvery": {"placeholders": {"seconds": {"type": "String"}}},

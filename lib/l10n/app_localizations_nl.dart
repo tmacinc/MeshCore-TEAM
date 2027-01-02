@@ -2433,6 +2433,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get fwdV2UseTurns => 'Om de beurt herhalen';
 
   @override
+  String get fwdV2UseFastDiscovery => 'Snelle herkenning';
+
+  @override
   String get fwdV2TurnsRefused =>
       'De radio heeft de volgorde van de herhalingen niet geaccepteerd.';
 

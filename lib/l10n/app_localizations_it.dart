@@ -2436,6 +2436,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get fwdV2UseTurns => 'Ripeti a turno';
 
   @override
+  String get fwdV2UseFastDiscovery => 'Rilevamento rapido';
+
+  @override
   String get fwdV2TurnsRefused =>
       'La radio non ha accettato l\'ordine delle ripetizioni.';
 

@@ -185,6 +185,12 @@ class _ForwardingV2ScreenState extends State<ForwardingV2Screen> {
         value: settings.settings.v2TurnsEnabled,
         onChanged: (on) => unawaited(settings.setV2TurnsEnabled(on)),
       ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n.fwdV2UseFastDiscovery),
+        value: settings.settings.v2FastDiscoveryEnabled,
+        onChanged: (on) => unawaited(settings.setV2FastDiscoveryEnabled(on)),
+      ),
       if (forwarding.turnListAccepted == false) Text(l10n.fwdV2TurnsRefused),
       Text(l10n.fwdV2SendsEvery('${forwarding.intervalSeconds}')),
       if (forwarding.slotsInUse && slot == null) Text(l10n.fwdV2NoSlotYet),

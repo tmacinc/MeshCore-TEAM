@@ -665,6 +665,7 @@
   "fwdV2SlotSeenOnce": "visto una vez",
   "fwdV2UseSlots": "Enviar en turnos fijos",
   "fwdV2UseTurns": "Repetir por orden",
+  "fwdV2UseFastDiscovery": "Detección rápida",
   "fwdV2TurnsRefused": "La radio no aceptó el orden de las repeticiones.",
   "fwdV2SendsEvery": "Envía cada {seconds} s",
   "fwdV2NoSlotYet": "Aún sin turno: se elige unos 20 a 30 segundos después de conectar.",

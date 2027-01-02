@@ -74,6 +74,14 @@ class AppSettings {
   /// Parts of forwarding V2 that can be switched off for tests.
   final bool v2SlotsEnabled;
   final bool v2TurnsEnabled;
+  final bool v2FastDiscoveryEnabled;
+
+  /// Fast discovery belongs to forwarding V2: not used with V1.
+  bool get fastDiscoveryInUse =>
+      v2FastDiscoveryEnabled &&
+      (forwardingAlgorithmMode == ForwardingAlgorithmMode.topology ||
+          forwardingAlgorithmMode == ForwardingAlgorithmMode.auto);
+
 
   // Background location
   final bool backgroundLocationEnabled;
@@ -124,6 +132,7 @@ class AppSettings {
     this.forwardingAlgorithmMode = ForwardingAlgorithmMode.forwardingV1,
     this.v2SlotsEnabled = true,
     this.v2TurnsEnabled = true,
+    this.v2FastDiscoveryEnabled = true,
     this.backgroundLocationEnabled = false,
     this.batteryOptimizationRequested = false,
     this.serviceWasRunning = false,
@@ -170,6 +179,7 @@ class AppSettings {
     String? forwardingAlgorithmMode,
     bool? v2SlotsEnabled,
     bool? v2TurnsEnabled,
+    bool? v2FastDiscoveryEnabled,
     bool? serviceWasRunning,
     bool? backgroundLocationEnabled,
     bool? batteryOptimizationRequested,
@@ -225,6 +235,8 @@ class AppSettings {
           forwardingAlgorithmMode ?? this.forwardingAlgorithmMode,
       v2SlotsEnabled: v2SlotsEnabled ?? this.v2SlotsEnabled,
       v2TurnsEnabled: v2TurnsEnabled ?? this.v2TurnsEnabled,
+      v2FastDiscoveryEnabled:
+          v2FastDiscoveryEnabled ?? this.v2FastDiscoveryEnabled,
       backgroundLocationEnabled:
           backgroundLocationEnabled ?? this.backgroundLocationEnabled,
       batteryOptimizationRequested:

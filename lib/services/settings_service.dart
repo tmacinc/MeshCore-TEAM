@@ -47,6 +47,7 @@ class SettingsService extends ChangeNotifier {
   static const String _keyForwardingAlgorithmMode = 'forwarding_algorithm_mode';
   static const String _keyV2Slots = 'forwarding_v2_slots';
   static const String _keyV2Turns = 'forwarding_v2_turns';
+  static const String _keyV2FastDiscovery = 'forwarding_v2_fast_discovery';
   static const String _keyBackgroundLocationEnabled =
       'background_location_enabled';
   static const String _keyBatteryOptimizationRequested =
@@ -210,6 +211,7 @@ class SettingsService extends ChangeNotifier {
           _prefs.getString(_keyForwardingAlgorithmMode)),
       v2SlotsEnabled: _prefs.getBool(_keyV2Slots) ?? true,
       v2TurnsEnabled: _prefs.getBool(_keyV2Turns) ?? true,
+      v2FastDiscoveryEnabled: _prefs.getBool(_keyV2FastDiscovery) ?? true,
       backgroundLocationEnabled:
           _prefs.getBool(_keyBackgroundLocationEnabled) ?? false,
       batteryOptimizationRequested:
@@ -517,6 +519,12 @@ class SettingsService extends ChangeNotifier {
   Future<void> setV2TurnsEnabled(bool enabled) async {
     await _prefs.setBool(_keyV2Turns, enabled);
     _settings = _settings.copyWith(v2TurnsEnabled: enabled);
+    notifyListeners();
+  }
+
+  Future<void> setV2FastDiscoveryEnabled(bool enabled) async {
+    await _prefs.setBool(_keyV2FastDiscovery, enabled);
+    _settings = _settings.copyWith(v2FastDiscoveryEnabled: enabled);
     notifyListeners();
   }
 

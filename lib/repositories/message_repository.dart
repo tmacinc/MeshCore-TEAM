@@ -788,6 +788,7 @@ class MessageRepository {
         if (request != null) {
           debugPrint(
               '[Discovery] 📡 Advert request from \'$senderName\': $request');
+          _askedAt[request.targetRadioName] = DateTime.now();
           _capabilityRequestController.add(request);
         }
         return;
@@ -2164,6 +2165,26 @@ class MessageRepository {
 
   final Map<String, _DiscoveryAttempt> _discovery = {};
 
+  // Fast discovery (forwarding V2): each phone advertises once by itself (see
+  // CapabilityPublisher), adverts that come before the sender is known are
+  // kept, and one phone's request serves everyone.
+
+  /// Wait before asking, so that one phone asks and the others hear it.
+  static const Duration _askDelay = Duration(seconds: 3);
+  static const Duration _askSpread = Duration(seconds: 7);
+
+  /// The answer goes to everyone, so nobody asks again this soon.
+  static const Duration _askedRecently = Duration(seconds: 20);
+
+  /// When somebody last asked for an advert, by the radio name asked for.
+  final Map<String, DateTime> _askedAt = {};
+
+  /// Adverts of people not heard on the tracking channel yet, by radio name.
+  /// The radio drops a second copy, so they can't be had again by waiting.
+  final Map<String, Uint8List> _keptAdverts = {};
+
+  bool get _fastDiscovery => _settingsService.settings.fastDiscoveryInUse;
+
   /// Cap on the heard-nearby list, so a busy mesh can't grow it without end.
   static const int maxHeardAdverts = 100;
 
@@ -2176,12 +2197,23 @@ class MessageRepository {
   /// [forceRequest] skips straight to the request: used when a known radio
   /// name turns up with a different key (they switched radios), where our own
   /// advert tells them nothing new.
+  ///
+  /// With fast discovery it uses an advert it already has, or else asks,
+  /// unless somebody else just did.
   void _scheduleDiscovery({
     required String senderName,
     required ChannelData channel,
     required PeerData peer,
     bool forceRequest = false,
   }) {
+    if (_fastDiscovery) {
+      final advert = _takeKeptAdvert(senderName, peer);
+      if (advert != null) {
+        unawaited(_addFromAdvert(advert, senderName));
+        return;
+      }
+    }
+
     final now = DateTime.now();
     final attempt = _discovery[senderName];
 
@@ -2192,12 +2224,17 @@ class MessageRepository {
         now.difference(attempt.lastHeard) > _discoveryStaleAfter;
     final count = stale ? 0 : attempt.count;
 
-    final sendRequest = forceRequest || count.isOdd;
+    final fast = _fastDiscovery;
+    final sendRequest = fast || forceRequest || count.isOdd;
     final next = _DiscoveryAttempt(count: count + 1, lastHeard: now);
     _discovery[senderName] = next;
 
     next.timer = Timer(
-      Duration(milliseconds: _random.nextInt(_discoveryJitter.inMilliseconds)),
+      fast
+          ? _askDelay +
+              Duration(milliseconds: _random.nextInt(_askSpread.inMilliseconds))
+          : Duration(
+              milliseconds: _random.nextInt(_discoveryJitter.inMilliseconds)),
       () async {
         // Resolution can land during the delay (their advert, or a contact
         // sync); don't transmit for a sender we can already see.
@@ -2212,6 +2249,15 @@ class MessageRepository {
               '[Discovery] ✅ "$senderName" resolved before sending; skipped');
           _discovery.remove(senderName);
           return;
+        }
+        if (fast) {
+          final asked = _askedAt[senderName];
+          if (asked != null &&
+              DateTime.now().difference(asked) < _askedRecently) {
+            debugPrint('[Discovery] 👂 "$senderName" was just asked; listening');
+            return;
+          }
+          _askedAt[senderName] = DateTime.now();
         }
         if (sendRequest) {
           final request = CapabilityRequest(
@@ -2302,6 +2348,21 @@ class MessageRepository {
       if (expired) attempt.timer?.cancel();
       return expired;
     });
+    _askedAt.removeWhere((_, at) => now.difference(at) > _askedRecently);
+  }
+
+  /// The advert kept under [radioName], unless it is from another radio than
+  /// the one this person is known to use.
+  Uint8List? _takeKeptAdvert(String radioName, PeerData peer) {
+    final frame = _keptAdverts[radioName];
+    if (frame == null) return null;
+    final prefix = _bytesToHex(frame.sublist(1, 7));
+    final key = peer.radioPublicKey;
+    final expected = key == null
+        ? peer.radioKeyPrefix
+        : _bytesToHex(Uint8List.fromList(key.take(6).toList()));
+    if (expected != null && expected != prefix) return null;
+    return _keptAdverts.remove(radioName);
   }
 
   /// Handles PUSH_NEW_ADVERT (0x8A): an advert the radio did NOT store,
@@ -2324,6 +2385,13 @@ class MessageRepository {
       // user can add them by hand instead of the advert being dropped.
       debugPrint(
           '[Discovery] 📇 Listing unstored advert from "${contact.name}"');
+      if (_fastDiscovery && !contact.isRepeater && !contact.isRoomServer) {
+        _keptAdverts.remove(contact.name);
+        _keptAdverts[contact.name] = frame;
+        if (_keptAdverts.length > maxHeardAdverts) {
+          _keptAdverts.remove(_keptAdverts.keys.first);
+        }
+      }
       await _database.heardAdvertsDao.record(
         publicKey: contact.publicKey,
         name: contact.name,
@@ -2339,18 +2407,22 @@ class MessageRepository {
       await _database.heardAdvertsDao.trimTo(maxHeardAdverts);
       return;
     }
+    await _addFromAdvert(frame, contact.name);
+  }
 
-    debugPrint(
-        '[Discovery] ➕ Adding "${contact.name}" from an unstored advert');
+  /// Puts the sender of an unstored advert on the radio as a contact.
+  Future<void> _addFromAdvert(Uint8List frame, String name) async {
+    debugPrint('[Discovery] ➕ Adding "$name" from an unstored advert');
     final ok = await _bleManager
         .sendFrame(BleCommands.buildAddUpdateContactFromAdvert(frame));
     if (!ok) {
-      debugPrint('[Discovery] ❌ Failed to add contact "${contact.name}"');
+      debugPrint('[Discovery] ❌ Failed to add contact "$name"');
       return;
     }
 
-    _discovery.remove(contact.name)?.timer?.cancel();
-    await _database.heardAdvertsDao.remove(contact.publicKey);
+    _discovery.remove(name)?.timer?.cancel();
+    await _database.heardAdvertsDao
+        .remove(Uint8List.fromList(frame.sublist(1, 33)));
 
     // Pull the contact back so the peer picks up its key and route.
     final companionKey = _settingsService.settings.currentCompanionPublicKey;

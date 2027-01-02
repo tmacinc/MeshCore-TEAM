@@ -2443,6 +2443,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get fwdV2UseTurns => 'Répéter à tour de rôle';
 
   @override
+  String get fwdV2UseFastDiscovery => 'Découverte rapide';
+
+  @override
   String get fwdV2TurnsRefused =>
       'La radio n\'a pas accepté l\'ordre des répétitions.';
 

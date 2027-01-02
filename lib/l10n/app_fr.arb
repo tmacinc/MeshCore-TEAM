@@ -665,6 +665,7 @@
   "fwdV2SlotSeenOnce": "vu une fois",
   "fwdV2UseSlots": "Envoyer dans des créneaux",
   "fwdV2UseTurns": "Répéter à tour de rôle",
+  "fwdV2UseFastDiscovery": "Découverte rapide",
   "fwdV2TurnsRefused": "La radio n'a pas accepté l'ordre des répétitions.",
   "fwdV2SendsEvery": "Envoie toutes les {seconds} s",
   "fwdV2NoSlotYet": "Pas encore de créneau : il est choisi environ 20 à 30 secondes après la connexion.",

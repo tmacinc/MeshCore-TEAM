@@ -2415,6 +2415,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get fwdV2UseTurns => 'Der Reihe nach wiederholen';
 
   @override
+  String get fwdV2UseFastDiscovery => 'Schnelle Erkennung';
+
+  @override
   String get fwdV2TurnsRefused =>
       'Das Funkgerät hat die Reihenfolge der Wiederholungen nicht angenommen.';
 

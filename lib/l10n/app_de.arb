@@ -1117,6 +1117,7 @@
   "fwdV2SlotSeenOnce": "einmal gesehen",
   "fwdV2UseSlots": "In Zeitfenstern senden",
   "fwdV2UseTurns": "Der Reihe nach wiederholen",
+  "fwdV2UseFastDiscovery": "Schnelle Erkennung",
   "fwdV2TurnsRefused": "Das Funkgerät hat die Reihenfolge der Wiederholungen nicht angenommen.",
   "fwdV2SendsEvery": "Sendet alle {seconds} s",
   "fwdV2NoSlotYet": "Noch kein Zeitfenster: Es wird etwa 20 bis 30 Sekunden nach dem Verbinden gewählt.",

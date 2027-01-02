@@ -665,6 +665,7 @@
   "fwdV2SlotSeenOnce": "één keer gezien",
   "fwdV2UseSlots": "Op vaste momenten verzenden",
   "fwdV2UseTurns": "Om de beurt herhalen",
+  "fwdV2UseFastDiscovery": "Snelle herkenning",
   "fwdV2TurnsRefused": "De radio heeft de volgorde van de herhalingen niet geaccepteerd.",
   "fwdV2SendsEvery": "Verzendt elke {seconds} s",
   "fwdV2NoSlotYet": "Nog geen moment: het wordt ongeveer 20 tot 30 seconden na het verbinden gekozen.",

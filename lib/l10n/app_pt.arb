@@ -665,6 +665,7 @@
   "fwdV2SlotSeenOnce": "vista uma vez",
   "fwdV2UseSlots": "Enviar em janelas fixas",
   "fwdV2UseTurns": "Repetir à vez",
+  "fwdV2UseFastDiscovery": "Deteção rápida",
   "fwdV2TurnsRefused": "O rádio não aceitou a ordem das repetições.",
   "fwdV2SendsEvery": "Envia a cada {seconds} s",
   "fwdV2NoSlotYet": "Ainda sem janela: é escolhida cerca de 20 a 30 segundos após a ligação.",
