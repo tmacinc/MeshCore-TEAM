@@ -208,6 +208,9 @@ class ForwardingV2 {
   final Set<String> _trackers = {};
   final Map<String, DateTime> _strangers = {};
   final Map<String, DateTime> _linger = {};
+
+  /// Sender -> see [chooseForwarders].
+  final Map<String, Map<String, (String, String?)>> _held = {};
   final Set<String> _noRoute = {};
 
   /// Updates received directly, received repeated and missed; only for [status].
@@ -573,7 +576,8 @@ class ForwardingV2 {
     final repeaters = <String, Set<String>>{};
     _noRoute.clear();
     for (final s in others) {
-      final roles = chooseForwarders(s, members, positions, direct);
+      final roles = chooseForwarders(s, members, positions, direct,
+          held: _held.putIfAbsent(s, () => {}));
       // The phone furthest from the sender never has a role otherwise.
       if (roles.length == phones.length) _noRoute.add(s);
       repeaters[s] = roles.keys.toSet();
@@ -624,12 +628,21 @@ class ForwardingV2 {
 ///
 /// [positions] and [direct] hold every phone. Members without them are
 /// trackers, which only send.
+///
+/// The closest phone forwards. GPS error must not keep changing which one that
+/// is, so phones at most [_sameDistance] further count as equally close, and
+/// the first in the member list goes first. Whoever already has the role, by
+/// [held], counts as equally close up to twice that.
+///
+/// [held]: phone that needs help -> its forwarder and backup from last time.
+/// Updated here.
 Map<String, Set<String>> chooseForwarders(
   String sender,
   List<String> members,
   Map<String, V2Record> positions,
-  Map<String, Set<String>> direct,
-) {
+  Map<String, Set<String>> direct, {
+  Map<String, (String, String?)>? held,
+}) {
   final phones = [
     for (final m in members)
       if (direct.containsKey(m)) m,
@@ -671,17 +684,30 @@ Map<String, Set<String>> chooseForwarders(
     final metres = {
       for (final r in able) r: _metres(positions[r]!, positions[z]!),
     };
-    able.sort((a, b) {
-      final byDistance = metres[a]!.compareTo(metres[b]!);
-      return byDistance != 0 ? byDistance : a.compareTo(b);
-    });
-    role[able[0]] = {};
-    if (able.length > 1 && !(role[able[1]]?.isEmpty ?? false)) {
-      (role[able[1]] ??= {}).add(able[0]);
+    String take(String? holder) {
+      final closest = able.map((r) => metres[r]!).reduce(math.min);
+      final best = able
+          .where((r) =>
+              metres[r]! <=
+              closest + _sameDistance * (r == holder ? 2 : 1))
+          .reduce((a, b) => a.compareTo(b) < 0 ? a : b);
+      able.remove(best);
+      return best;
+    }
+
+    final before = held?[z];
+    final forwarder = take(before?.$1);
+    final backup = able.isEmpty ? null : take(before?.$2);
+    held?[z] = (forwarder, backup);
+    role[forwarder] = {};
+    if (backup != null && !(role[backup]?.isEmpty ?? false)) {
+      (role[backup] ??= {}).add(forwarder);
     }
   }
   return role;
 }
+
+const double _sameDistance = 30; // metres
 
 double _metres(V2Record a, V2Record b) {
   const radius = 6371000.0, rad = math.pi / 180;
