@@ -195,17 +195,23 @@ class PeerDirectory extends ChangeNotifier {
   /// as ours.
   ///
   /// Either way, a radio another install has told us it now carries is
-  /// theirs: we gave it away, or swapped with them.
+  /// theirs: we gave it away, or swapped with them. That holds even when we
+  /// have carried other radios of the same name, whose contacts are still here.
   bool isOwnRadioName(String radioName, List<ContactData> radioContacts) {
+    // Someone who told us they moved to a radio of this name, whose contact
+    // hasn't reached us yet.
+    final moved = _keylessFor(radioName);
+    if (moved != null && _isForeignApp(moved)) return false;
+
     var named = false;
+    var ours = false;
     for (final c in radioContacts) {
       if ((c.name ?? '') != radioName) continue;
       named = true;
-      if (!_ownRadioKeys.contains(_hex(c.publicKey))) continue;
-      if (_heldByAnotherApp(c.publicKey)) continue;
-      return true;
+      if (_heldByAnotherApp(c.publicKey)) return false;
+      if (_ownRadioKeys.contains(_hex(c.publicKey))) ours = true;
     }
-    if (named) return false;
+    if (named) return ours;
     return _ownRadioNames.contains(radioName) &&
         !_anotherAppHoldsName(radioName);
   }

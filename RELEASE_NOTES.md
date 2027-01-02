@@ -22,6 +22,7 @@
 - Changing radio, or swapping radios with a teammate, no longer makes you appear twice: your team recognises your phone, not just your radio.
 - Discovery now also asks a specific member to identify themselves, which fixes finding people who already have you, one-way links, and members who changed radio.
 - Fixed: contact discovery silently failed on radios set not to add contacts automatically.
+- Fixed: a teammate's location was ignored if their radio had the same name as a radio you used to carry.
 
 ## Autonomous trackers
 - A radio running as an autonomous tracker is now set up from its own **Tracker** sheet, opened from the connected radio's tile on the Connection screen: on/off, the channel it reports on, how often, the minimum distance, and a **tracker name** for the map. These are stored on the radio and no longer copied from your phone's tracking settings. The toggle in Radio Settings is gone.

@@ -361,6 +361,8 @@ Future<void> _runAppStartup() async {
         messages: messageRepository,
         settings: settingsService,
         database: database,
+        contacts: contactRepository,
+        channels: channelRepository,
       );
       registerTestHooks(enabled: true, dispatch: hooks.dispatch);
     }

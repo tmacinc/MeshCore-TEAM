@@ -18,9 +18,12 @@ import 'package:meshcore_team/ble/ble_commands.dart';
 import 'package:meshcore_team/ble/ble_connection_manager.dart';
 import 'package:meshcore_team/ble/mesh_ble_device.dart';
 import 'package:meshcore_team/database/database.dart';
+import 'package:meshcore_team/models/app_settings.dart';
 import 'package:meshcore_team/models/channel.dart' show ChannelDataKind;
 import 'package:meshcore_team/models/sync_status.dart';
 import 'package:meshcore_team/models/tracker_alias.dart';
+import 'package:meshcore_team/repositories/channel_repository.dart';
+import 'package:meshcore_team/repositories/contact_repository.dart';
 import 'package:meshcore_team/repositories/message_repository.dart';
 import 'package:meshcore_team/services/forwarding_policy_service.dart';
 import 'package:meshcore_team/services/peer_directory.dart';
@@ -39,6 +42,12 @@ const testHookNames = [
   'rename',
   'reboot',
   'forwarding',
+  'settings',
+  'tracking_channel',
+  'forget',
+  'v2',
+  'recording',
+  'ignore',
 ];
 
 typedef TestHookDispatch =
@@ -185,6 +194,84 @@ class ForwardingRequest {
   }
 }
 
+/// `settings`: changes only what is given; replies with all of them.
+class SettingsRequest {
+  static const _strategies = [
+    ForwardingAlgorithmMode.forwardingV1,
+    ForwardingAlgorithmMode.topology,
+    ForwardingAlgorithmMode.auto,
+  ];
+
+  final bool? tracking, slots, turns, fastDiscovery;
+  final int? intervalSec, minDistanceMeters;
+  final String? strategy;
+
+  SettingsRequest._(
+    this.tracking,
+    this.slots,
+    this.turns,
+    this.fastDiscovery,
+    this.intervalSec,
+    this.minDistanceMeters,
+    this.strategy,
+  );
+
+  factory SettingsRequest.parse(Map<String, String> p) {
+    bool? flag(String key) => p.containsKey(key) ? boolParam(p, key) : null;
+    final strategy = p['strategy'];
+    if (strategy != null && !_strategies.contains(strategy)) {
+      throw TestHookError('strategy must be one of $_strategies');
+    }
+    return SettingsRequest._(
+      flag('tracking'),
+      flag('slots'),
+      flag('turns'),
+      flag('fast_discovery'),
+      p.containsKey('interval')
+          ? intParam(p, 'interval', min: 30, max: 180)
+          : null,
+      p.containsKey('distance')
+          ? intParam(p, 'distance', min: 50, max: 500)
+          : null,
+      strategy,
+    );
+  }
+}
+
+/// The bytes of a 12-hex-digit radio key prefix.
+Uint8List keyPrefixOf(String hex) {
+  final text = hex.trim().toLowerCase();
+  if (!RegExp(r'^[0-9a-f]{12}$').hasMatch(text)) {
+    throw TestHookError('not 12 hex digits: $hex');
+  }
+  return Uint8List.fromList([
+    for (var i = 0; i < 12; i += 2)
+      int.parse(text.substring(i, i + 2), radix: 16),
+  ]);
+}
+
+/// `ignore`: the frame for CMD_BENCH_IGNORE (240), which only bench firmware
+/// knows: a count, then each radio's key prefix and name. [radios] is
+/// `<12 hex digits>=<radio name>`, comma-separated; empty ends ignoring.
+Uint8List ignoreFrame(String radios) {
+  final items = [
+    for (final r in radios.split(','))
+      if (r.trim().isNotEmpty) r.trim(),
+  ];
+  if (items.length > 8) throw TestHookError('at most 8 radios');
+  final frame = [240, items.length];
+  for (final item in items) {
+    final at = item.indexOf('=');
+    if (at < 0) throw TestHookError('expected <key prefix>=<name>: $item');
+    final name = utf8.encode(item.substring(at + 1));
+    if (name.isEmpty || name.length > 31) {
+      throw TestHookError('radio name must be 1 to 31 bytes: $item');
+    }
+    frame.addAll([...keyPrefixOf(item.substring(0, at)), name.length, ...name]);
+  }
+  return Uint8List.fromList(frame);
+}
+
 String hexOf(List<int> bytes) =>
     bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
 
@@ -198,6 +285,8 @@ class TestHooks {
   final MessageRepository messages;
   final SettingsService settings;
   final AppDatabase database;
+  final ContactRepository contacts;
+  final ChannelRepository channels;
 
   TestHooks({
     required this.connection,
@@ -207,6 +296,8 @@ class TestHooks {
     required this.messages,
     required this.settings,
     required this.database,
+    required this.contacts,
+    required this.channels,
   });
 
   Future<Map<String, Object?>> dispatch(
@@ -242,6 +333,24 @@ class TestHooks {
         return {};
       case 'forwarding':
         return _forwarding(ForwardingRequest.parse(p));
+      case 'settings':
+        return _settings(SettingsRequest.parse(p));
+      case 'tracking_channel':
+        return _setTrackingChannel(textParam(p, 'channel'));
+      case 'forget':
+        return _forget([
+          for (final k in textParam(p, 'keys').split(',')) hexOf(keyPrefixOf(k)),
+        ]);
+      case 'v2':
+        return _v2();
+      case 'recording':
+        return _recording(boolParam(p, 'on'));
+      case 'ignore':
+        _requireConnected();
+        if (!await ble.sendFrame(ignoreFrame(p['radios'] ?? ''))) {
+          throw TestHookError('ignore frame not sent');
+        }
+        return {};
     }
     throw TestHookError('unknown hook $name');
   }
@@ -448,6 +557,148 @@ class TestHooks {
     return {
       'max_hops': r.maxHops,
       'forward_list': r.forwardList.map(hexOf).toList(),
+    };
+  }
+
+  Future<Map<String, Object?>> _settings(SettingsRequest r) async {
+    if (r.strategy != null) {
+      await settings.setForwardingAlgorithmMode(r.strategy!);
+    }
+    if (r.slots != null) await settings.setV2SlotsEnabled(r.slots!);
+    if (r.turns != null) await settings.setV2TurnsEnabled(r.turns!);
+    if (r.fastDiscovery != null) {
+      await settings.setV2FastDiscoveryEnabled(r.fastDiscovery!);
+    }
+    if (r.intervalSec != null) {
+      await settings.setTelemetryIntervalSeconds(r.intervalSec!);
+    }
+    if (r.minDistanceMeters != null) {
+      await settings.setTelemetryMinDistanceMeters(r.minDistanceMeters!);
+    }
+    if (r.tracking != null) await settings.setTelemetryEnabled(r.tracking!);
+    final s = settings.settings;
+    return {
+      'tracking': s.telemetryEnabled,
+      'interval': s.telemetryIntervalSeconds,
+      'distance': s.telemetryMinDistanceMeters,
+      'strategy': s.forwardingAlgorithmMode,
+      'slots': s.v2SlotsEnabled,
+      'turns': s.v2TurnsEnabled,
+      'fast_discovery': s.v2FastDiscoveryEnabled,
+      'camp_mode': s.campModeEnabled,
+    };
+  }
+
+  /// [channel]: a name already on the phone, or a shared channel link. Puts
+  /// the channel on the radio if it isn't there, and replies with its link so
+  /// that the other phones can join.
+  Future<Map<String, Object?>> _setTrackingChannel(String channel) async {
+    _requireConnected();
+    final ChannelData? wanted;
+    if (channel.startsWith('meshcore://')) {
+      wanted = await channels.importChannel(channel, '');
+    } else {
+      wanted = (await database.channelsDao.getVisibleChannels(
+        settings.settings.currentCompanionPublicKey,
+      )).where((c) => !c.isPublic && c.name == channel).firstOrNull;
+    }
+    if (wanted == null) throw TestHookError('no private channel $channel');
+    final hash = wanted.hash;
+    if (!(await _channelsOnRadio()).any((c) => c.hash == hash)) {
+      final problem = await channels.addChannelToRadio(wanted);
+      if (problem != null) {
+        throw TestHookError('not added to the radio: ${problem.name}');
+      }
+    }
+    await settings.setTelemetryChannelHash(hash.toRadixString(16));
+    await settings.setTelemetryChannelName(wanted.name);
+    return {
+      'channel': wanted.name,
+      'link': channels.exportChannelKey(wanted),
+    };
+  }
+
+  /// Makes strangers of the radios whose keys start with [prefixes]: their
+  /// contacts go, on the connected radio too, and the people behind them. The
+  /// app still has those people in memory, so restart it afterwards.
+  Future<Map<String, Object?>> _forget(List<String> prefixes) async {
+    _requireConnected();
+    bool listed(List<int>? key) =>
+        key != null && prefixes.contains(hexOf(key.take(6).toList()));
+    final known = (await database.contactsDao.getAllContacts())
+        .where((c) => listed(c.publicKey))
+        .toList();
+    for (final c in known) {
+      await contacts.deleteContact(c);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    final people = peers.all
+        .where((p) =>
+            listed(p.radioPublicKey) || prefixes.contains(p.radioKeyPrefix))
+        .toList();
+    for (final p in people) {
+      await database.peersDao.deletePeer(p.id);
+    }
+    return {'contacts': known.length, 'peers': people.length};
+  }
+
+  Map<String, Object?> _v2() {
+    final roles = forwarding.appliedRoles;
+    return {
+      'in_use': forwarding.effectiveAlgorithmMode,
+      'interval': forwarding.intervalSeconds,
+      'slot': forwarding.slot,
+      'slots': [
+        for (final (holder, slot, source) in forwarding.slotHolders)
+          {
+            'name': holder.name,
+            'key': holder.key,
+            'slot': slot,
+            'from': source.name,
+          },
+      ],
+      'role': roles == null
+          ? null
+          : {
+              'max_hops': roles.maxHops,
+              'repeat': roles.repeat?.toList(),
+              'backup': {
+                for (final e in roles.backup.entries) e.key: e.value.toList(),
+              },
+              'reason': roles.reason,
+            },
+      'backup_accepted': forwarding.backupListAccepted,
+      'turns_accepted': forwarding.turnListAccepted,
+      'members': [
+        for (final m in forwarding.v2Status)
+          {
+            'id': m.id,
+            'me': m.isMe,
+            'member': m.isMember,
+            'list': m.list.name,
+            'direct': m.direct?.toList(),
+            'heard_direct': m.heardDirect,
+            'heard_repeated': m.heardRepeated,
+            'missed': m.missed,
+            'hops': m.hops,
+            'age_s': m.age?.inSeconds,
+          },
+      ],
+      'repeaters': [for (final r in forwarding.v2Repeaters) r.id],
+      'recording': forwarding.recorder.isRecording,
+    };
+  }
+
+  Future<Map<String, Object?>> _recording(bool on) async {
+    if (on) {
+      await forwarding.startRecording(appVersion: 'hil');
+    } else {
+      forwarding.recorder.stop();
+    }
+    return {
+      'files': [
+        for (final f in await forwarding.recorder.recordings()) f.path,
+      ],
     };
   }
 
