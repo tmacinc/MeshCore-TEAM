@@ -2323,7 +2323,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get fwdV2Legend =>
-      'Elke rij is één telefoon. ✓ rechtstreeks ontvangen, · niet rechtstreeks, ? onbekend';
+      'Elke rij is één telefoon. ✓ rechtstreeks of via een vaste repeater ontvangen, · niet, ? onbekend';
 
   @override
   String get fwdV2Age => 'Leeftijd';
@@ -2386,6 +2386,24 @@ class AppLocalizationsNl extends AppLocalizations {
   String fwdV2ShareRecordings(int count) {
     return 'Opnamen delen ($count)';
   }
+
+  @override
+  String get fwdV2Repeaters => 'Vaste repeaters';
+
+  @override
+  String get fwdV2NoRepeaters => 'Geen gevonden';
+
+  @override
+  String get fwdV2RepeaterRepeats => 'Herhaalt';
+
+  @override
+  String get fwdV2RepeaterState => 'Toestand';
+
+  @override
+  String get fwdV2RepeaterWorks => 'werkt';
+
+  @override
+  String get fwdV2RepeaterStopped => 'gestopt';
 
   @override
   String get fwdV2Slots => 'Verzendmomenten';

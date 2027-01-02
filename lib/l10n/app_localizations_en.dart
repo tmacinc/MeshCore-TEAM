@@ -2302,7 +2302,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fwdV2Legend =>
-      'Each row is one phone. ✓ received directly, · not directly, ? unknown';
+      'Each row is one phone. ✓ received directly or through a fixed repeater, · not, ? unknown';
 
   @override
   String get fwdV2Age => 'Age';
@@ -2365,6 +2365,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String fwdV2ShareRecordings(int count) {
     return 'Share recordings ($count)';
   }
+
+  @override
+  String get fwdV2Repeaters => 'Fixed repeaters';
+
+  @override
+  String get fwdV2NoRepeaters => 'None found';
+
+  @override
+  String get fwdV2RepeaterRepeats => 'Repeats';
+
+  @override
+  String get fwdV2RepeaterState => 'State';
+
+  @override
+  String get fwdV2RepeaterWorks => 'working';
+
+  @override
+  String get fwdV2RepeaterStopped => 'stopped';
 
   @override
   String get fwdV2Slots => 'Sending slots';

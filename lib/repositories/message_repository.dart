@@ -110,6 +110,12 @@ class MessageRepository {
   /// successfully parsed topology channel message after de-duplication.
   Stream<TopologyEvent> get topologyStream => _topologyStreamController.stream;
 
+  final StreamController<Uint8List> _heardPacketController =
+      StreamController<Uint8List>.broadcast();
+
+  /// Every packet the radio hears, as it was on the air, repeats included.
+  Stream<Uint8List> get heardPackets => _heardPacketController.stream;
+
   final StreamController<CapabilityRequest> _capabilityRequestController =
       StreamController<CapabilityRequest>.broadcast();
 
@@ -236,6 +242,8 @@ class MessageRepository {
       if (responseCode == BleConstants.pushCodeLogRxData) {
         debugPrint(
             '[MessageSync] 📡 PUSH_LOG_RX_DATA received - triggering message sync');
+        // After the code, signal-to-noise ratio and signal strength.
+        if (frame.length > 3) _heardPacketController.add(frame.sublist(3));
         // Small delay to let firmware queue the message
         _requestMessageSync(
             delay: const Duration(milliseconds: 100),
@@ -2361,6 +2369,7 @@ class MessageRepository {
     _discovery.clear();
     _telemetryStreamController.close();
     _topologyStreamController.close();
+    _heardPacketController.close();
     _capabilityRequestController.close();
     _capabilityController.close();
   }

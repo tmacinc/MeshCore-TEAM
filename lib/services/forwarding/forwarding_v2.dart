@@ -118,6 +118,40 @@ class V2MemberStatus {
   });
 }
 
+/// What is known about one fixed repeater, for the diagnostics.
+class V2RepeaterStatus {
+  /// As in a message's path: 1 to 3 bytes of its key.
+  final String id;
+
+  /// Whose messages it usually repeats, by what this phone hears.
+  final Set<String> senders;
+
+  /// It left out 5 messages in a row that it would have repeated.
+  final bool stopped;
+  final Duration age;
+
+  const V2RepeaterStatus({
+    required this.id,
+    required this.senders,
+    required this.stopped,
+    required this.age,
+  });
+}
+
+/// A fixed repeater this phone hears (3.6), called a ghost in the simulator.
+class _Repeater {
+  /// Sender -> whether its last five messages came through here.
+  final Map<String, List<bool>> carries = {};
+
+  /// Senders of the messages it left out since its last copy, held back until
+  /// it is clear whether it has stopped.
+  final List<String> missing = [];
+  bool stopped = false;
+  DateTime lastHeard;
+
+  _Repeater(this.lastHeard);
+}
+
 /// Forwarding V2: for every sender, a phone that doesn't receive it directly
 /// gets a forwarder, and a backup that waits. Both are its physically closest
 /// direct neighbours. Every phone works that out for itself from the #T:
@@ -127,7 +161,9 @@ class V2MemberStatus {
 /// `los/forwarding.py`), which is described in its
 /// `docs/forwarding-v2-design.md`, Part 3; the section numbers below refer to
 /// it. George's `forwarding_v2_test.dart` replays the simulator's decisions.
-/// Not here yet: fixed repeaters ("ghosts").
+///
+/// A fixed repeater repeats everything unasked, so what comes through it
+/// without a teammate's help counts as received directly.
 ///
 /// Members are 12 lower-case hex digits: the first 6 bytes of the radio's key.
 class ForwardingV2 {
@@ -138,9 +174,33 @@ class ForwardingV2 {
   static const double _settle = 1.5;
   static const Duration _hold = Duration(minutes: 5);
   static const int _maxWireHops = 63;
+
+  /// Later messages before a repeater's copy counts as missing, and missing
+  /// copies in a row that mean it has stopped.
+  static const int _pending = 4, _stoppedAfter = 5;
   static const int maxSenders = 20; // TEAM_FORWARD_LIST_MAX in the firmware
 
+  /// A fixed repeater was found or works again (true), or has stopped.
+  final void Function(String id, bool works)? onRepeater;
+
+  ForwardingV2({this.onRepeater});
+
+  /// Member -> whether its last five updates came without a teammate's help.
   final Map<String, List<bool>> _outcomes = {};
+
+  /// The same, without what came through a fixed repeater.
+  final Map<String, List<bool>> _near = {};
+
+  final Map<String, _Repeater> _repeaters = {};
+
+  /// Member -> the fixed repeaters that brought its messages.
+  final Map<String, Set<String>> _through = {};
+
+  /// Recent message -> its sender and the repeaters it was heard from.
+  final Map<Object, (String, Set<String>)> _copies = {};
+
+  /// Member -> the message of its last update.
+  final Map<String, Object?> _counted = {};
   final Map<String, DateTime> _last = {};
   final Map<String, int> _path = {};
   final Map<String, bool> _direct = {};
@@ -193,21 +253,26 @@ class ForwardingV2 {
 
   void _refresh(DateTime now, Duration interval) {
     for (final e in _outcomes.entries) {
+      // With its repeaters stopped, only what this phone hears itself counts.
+      final by = _through[e.key] ?? const {};
+      final alone =
+          by.isNotEmpty && by.every((r) => _repeaters[r]!.stopped);
       final w = _lastFive([
-        ...e.value,
+        ...alone ? _near[e.key]! : e.value,
         ...List.filled(_missed(now, e.key, interval), false),
       ]);
       final heard = w.where((direct) => direct).length;
       if (heard >= _on) {
         _direct[e.key] = true;
-      } else if (w.length == _window && heard <= _off) {
+      } else if (alone || w.length == _window && heard <= _off) {
         _direct[e.key] = false;
       }
     }
   }
 
   /// A location update from [peer]. [record] is null if it carried none this
-  /// app can read, as from a tracker or a phone on V1.
+  /// app can read, as from a tracker or a phone on V1. [message] is the one
+  /// its copies were reported under.
   void heard(
     DateTime now,
     String peer, {
@@ -216,8 +281,12 @@ class ForwardingV2 {
     required Duration interval,
     V2Record? record,
     bool isTracker = false,
+    Object? message,
   }) {
     final direct = pathLen == 0;
+    final unaided =
+        direct || (_copies[message]?.$2.isNotEmpty ?? false);
+    _notARepeater(peer);
     final last = _last[peer];
     final (heardDirect, heardRepeated, missed) = _counts[peer] ?? (0, 0, 0);
     _counts[peer] = (
@@ -225,20 +294,22 @@ class ForwardingV2 {
       heardRepeated + (direct ? 0 : 1),
       missed + (last == null ? 0 : _allMissed(now, peer, interval)),
     );
-    final List<bool> before;
+    final List<bool> before, nearBefore;
     if (last != null &&
         _intervals(now.difference(last), interval) <= _memberFor) {
-      before = [
-        ..._outcomes[peer]!,
-        ...List.filled(_missed(now, peer, interval), false),
-      ];
+      final missing = List.filled(_missed(now, peer, interval), false);
+      before = [..._outcomes[peer]!, ...missing];
+      nearBefore = [..._near[peer]!, ...missing];
     } else {
       // The first update stands for the ones before it, so a neighbour counts
       // as direct at once.
-      before = List.filled(_window, direct);
+      before = List.filled(_window, unaided);
+      nearBefore = List.filled(_window, direct);
       _grew = now;
     }
-    _outcomes[peer] = _lastFive([...before, direct]);
+    _outcomes[peer] = _lastFive([...before, unaided]);
+    _near[peer] = _lastFive([...nearBefore, direct]);
+    _counted[peer] = message;
     _last[peer] = now;
     _path[peer] = pathLen;
     _strangers.remove(name);
@@ -249,6 +320,86 @@ class ForwardingV2 {
 
   /// A location update from someone whose key isn't known yet.
   void heardStranger(DateTime now, String name) => _strangers[name] = now;
+
+  // --- 3.6, fixed repeaters. They are found and judged from the messages this
+  // phone hears, never by a timer: silence says nothing about a repeater.
+
+  /// A copy of [message] from [sender] (this phone included) was heard, or it
+  /// was sent. [path] holds the start of the key of each radio that repeated
+  /// it. An entry that matches nobody in [team] or heard so far is a fixed
+  /// repeater. One that looks like a teammate counts as one: the phones then
+  /// repeat more than needed, never less.
+  void copy(DateTime now, String me, Duration interval, String sender,
+      Object message, List<String> path,
+      {Iterable<String> team = const []}) {
+    if (!_copies.containsKey(message)) {
+      _copies[message] = (sender, {});
+      if (_copies.length > _pending) {
+        _judge(_copies.remove(_copies.keys.first)!);
+      }
+    }
+    bool isTeammate(String entry) =>
+        me.startsWith(entry) ||
+        _last.keys.any((m) => m.startsWith(entry)) ||
+        team.any((m) => m.startsWith(entry));
+    if (path.isEmpty || path.any(isTeammate)) return;
+
+    // The last one is the one this phone hears. The sender chooses how many
+    // bytes of each key its messages' paths hold.
+    final id = _repeaters.keys.firstWhere(
+        (r) => r.startsWith(path.last) || path.last.startsWith(r),
+        orElse: () => path.last);
+    _copies[message]!.$2.add(id);
+    final known = _repeaters[id];
+    final repeater = _repeaters[id] = (known ?? _Repeater(now))
+      ..lastHeard = now;
+    if (known == null || known.stopped) onRepeater?.call(id, true);
+    for (final s in repeater.missing) {
+      _carried(repeater, s, false);
+    }
+    repeater.missing.clear();
+    repeater.stopped = false;
+    if (sender == me) return;
+    (_through[sender] ??= {}).add(id);
+    if (_counted[sender] == message) {
+      // A later copy of an update already counted.
+      _outcomes[sender]!.last = true;
+      _refresh(now, interval);
+    }
+  }
+
+  void _carried(_Repeater r, String sender, bool heard) =>
+      r.carries[sender] = _lastFive([...?r.carries[sender], heard]);
+
+  bool _usuallyCarries(_Repeater r, String sender) =>
+      (r.carries[sender] ?? const []).where((heard) => heard).length >= _on;
+
+  /// Every message shows whether the repeaters still do their work.
+  void _judge((String, Set<String>) copies) {
+    final (sender, heardFrom) = copies;
+    for (final MapEntry(key: id, value: r) in _repeaters.entries) {
+      final heard = heardFrom.contains(id);
+      if (heard || !_usuallyCarries(r, sender)) {
+        _carried(r, sender, heard);
+      } else {
+        r.missing.add(sender);
+      }
+      if (r.missing.length >= _stoppedAfter && !r.stopped) {
+        r.stopped = true;
+        onRepeater?.call(id, false);
+      }
+    }
+  }
+
+  /// [peer] turns out to be a teammate.
+  void _notARepeater(String peer) {
+    for (final id in _repeaters.keys.where(peer.startsWith).toList()) {
+      _repeaters.remove(id);
+      for (final by in _through.values) {
+        by.remove(id);
+      }
+    }
+  }
 
   /// The member list and flags for the next #T:. [sent] goes by the latest.
   (List<String>, Set<String>) outgoing(
@@ -312,6 +463,20 @@ class ForwardingV2 {
         }(),
     ];
   }
+
+  /// The fixed repeaters this phone has heard, by key.
+  List<V2RepeaterStatus> repeaterStatus(DateTime now) => [
+        for (final id in _repeaters.keys.toList()..sort())
+          V2RepeaterStatus(
+            id: id,
+            senders: {
+              for (final s in _repeaters[id]!.carries.keys)
+                if (_usuallyCarries(_repeaters[id]!, s)) s,
+            },
+            stopped: _repeaters[id]!.stopped,
+            age: now.difference(_repeaters[id]!.lastHeard),
+          ),
+      ];
 
   /// Distance from [id] to every other phone, by the positions last sent.
   Map<String, double> metresFrom(String id, String me) {

@@ -81,6 +81,8 @@ class _ForwardingV2ScreenState extends State<ForwardingV2Screen> {
                   style: Theme.of(context).textTheme.bodySmall),
             ]),
             _card(l10n.fwdV2People, [_people(l10n, status, name)]),
+            _card(l10n.fwdV2Repeaters,
+                [_repeaters(l10n, forwarding.v2Repeaters, status, name)]),
             _card(l10n.fwdV2Slots, _slots(l10n, forwarding, status, name)),
           ],
           ListenableBuilder(
@@ -301,6 +303,36 @@ class _ForwardingV2ScreenState extends State<ForwardingV2Screen> {
               ],
         ],
       );
+
+  Widget _repeaters(
+          AppLocalizations l10n,
+          List<V2RepeaterStatus> repeaters,
+          List<V2MemberStatus> status,
+          String Function(V2MemberStatus) name) =>
+      repeaters.isEmpty
+          ? Text(l10n.fwdV2NoRepeaters)
+          : _table(
+              [
+                Text(l10n.fwdV2Key),
+                Text(l10n.fwdV2RepeaterState),
+                Text(l10n.fwdV2LastHeard),
+                Text(l10n.fwdV2RepeaterRepeats),
+              ],
+              [
+                for (final r in repeaters)
+                  [
+                    Text(r.id),
+                    Text(r.stopped
+                        ? l10n.fwdV2RepeaterStopped
+                        : l10n.fwdV2RepeaterWorks),
+                    Text(_age(r.age)),
+                    Text([
+                      for (final m in status)
+                        if (r.senders.contains(m.id)) name(m),
+                    ].join(', ')),
+                  ],
+              ],
+            );
 
   String _age(Duration? age) => age == null
       ? '–'

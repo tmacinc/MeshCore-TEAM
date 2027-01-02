@@ -14,13 +14,15 @@ import 'package:path_provider/path_provider.dart';
 /// - `run`: start of the recording
 /// - `tx`: our own #T: was sent
 /// - `rx`: a location update was received
+/// - `copy`: the radio heard a copy of a team message, with who repeated it
+/// - `repeater`: a fixed repeater was found, has stopped, or works again
 /// - `cap`: somebody announced a slot
 /// - `slot`: this phone took, left or kept a slot
 /// - `fwd`: the radio was told what to repeat, or didn't accept it
 /// - `end`: the recording was stopped
 ///
 /// Callers must not pass names or positions: people are the first 4 hex digits
-/// of their radio's key.
+/// of their radio's key, and in `copy` the 2 to 6 digits the message has.
 class ForwardingRecorder extends ChangeNotifier {
   final Future<Directory> Function() _baseDirectory;
   File? _file;
@@ -54,7 +56,7 @@ class ForwardingRecorder extends ChangeNotifier {
       ...fields,
     });
     try {
-      // Only a few short lines a minute, and each is safe if the app is killed.
+      // Only some short lines a minute, and each is safe if the app is killed.
       file.writeAsStringSync('$line\n', mode: FileMode.append);
       _lines++;
     } on FileSystemException catch (e) {

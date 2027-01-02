@@ -2333,7 +2333,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get fwdV2Legend =>
-      'Cada fila es un teléfono. ✓ recibido directamente, · no directamente, ? desconocido';
+      'Cada fila es un teléfono. ✓ recibido directamente o por un repetidor fijo, · no, ? desconocido';
 
   @override
   String get fwdV2Age => 'Antigüedad';
@@ -2396,6 +2396,24 @@ class AppLocalizationsEs extends AppLocalizations {
   String fwdV2ShareRecordings(int count) {
     return 'Compartir grabaciones ($count)';
   }
+
+  @override
+  String get fwdV2Repeaters => 'Repetidores fijos';
+
+  @override
+  String get fwdV2NoRepeaters => 'No se ha encontrado ninguno';
+
+  @override
+  String get fwdV2RepeaterRepeats => 'Repite a';
+
+  @override
+  String get fwdV2RepeaterState => 'Estado';
+
+  @override
+  String get fwdV2RepeaterWorks => 'funciona';
+
+  @override
+  String get fwdV2RepeaterStopped => 'parado';
 
   @override
   String get fwdV2Slots => 'Turnos de envío';

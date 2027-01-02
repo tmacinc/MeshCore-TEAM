@@ -2326,7 +2326,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get fwdV2Legend =>
-      'Ogni riga è un telefono. ✓ ricevuto direttamente, · non direttamente, ? sconosciuto';
+      'Ogni riga è un telefono. ✓ ricevuto direttamente o tramite un ripetitore fisso, · no, ? sconosciuto';
 
   @override
   String get fwdV2Age => 'Età';
@@ -2389,6 +2389,24 @@ class AppLocalizationsIt extends AppLocalizations {
   String fwdV2ShareRecordings(int count) {
     return 'Condividi registrazioni ($count)';
   }
+
+  @override
+  String get fwdV2Repeaters => 'Ripetitori fissi';
+
+  @override
+  String get fwdV2NoRepeaters => 'Nessuno trovato';
+
+  @override
+  String get fwdV2RepeaterRepeats => 'Ripete';
+
+  @override
+  String get fwdV2RepeaterState => 'Stato';
+
+  @override
+  String get fwdV2RepeaterWorks => 'attivo';
+
+  @override
+  String get fwdV2RepeaterStopped => 'fermo';
 
   @override
   String get fwdV2Slots => 'Intervalli di invio';

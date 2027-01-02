@@ -22,6 +22,7 @@ import 'package:meshcore_team/services/forwarding/topology_forwarding_strategy.d
 import 'package:meshcore_team/services/forwarding/cap_slots.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_recorder.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_v2.dart';
+import 'package:meshcore_team/services/forwarding/heard_packet.dart';
 import 'package:meshcore_team/services/settings_service.dart';
 import 'package:meshcore_team/viewmodels/connection_viewmodel.dart';
 import 'package:meshcore_team/repositories/message_repository.dart';
@@ -63,6 +64,7 @@ class ForwardingPolicyService extends ChangeNotifier {
   StreamSubscription<TelemetryEvent>? _telemetrySub;
   StreamSubscription<TopologyEvent>? _topologySub;
   StreamSubscription<CapabilityEvent>? _capabilitySub;
+  StreamSubscription<void>? _heardPacketSub;
   StreamSubscription<List<PeerWithLocation>>? _locationsSub;
 
   /// Radio keys (upper-case hex) of map-visible peers. Null until locations
@@ -164,6 +166,7 @@ class ForwardingPolicyService extends ChangeNotifier {
   final ForwardingRecorder recorder;
 
   List<V2MemberStatus> get v2Status => _topologyStrategy.status;
+  List<V2RepeaterStatus> get v2Repeaters => _topologyStrategy.repeaters;
 
   ForwardingDecision? _lastApplied;
 
@@ -384,6 +387,12 @@ class ForwardingPolicyService extends ChangeNotifier {
           : _settings.settings.v2SlotsEnabled
               ? _slots.inOrder
               : (keys, _) => [...keys]..sort(),
+      team: () => (_mapVisibleKeys ?? const {}).map((k) => k.toLowerCase()),
+      onRepeater: (id, works) {
+        debugPrint('[ForwardingV2] Fixed repeater $id '
+            '${works ? 'repeats' : 'has stopped'}');
+        this.recorder.add('repeater', {'id': id, 'works': works});
+      },
     );
     _slots = _newSlots();
   }
@@ -404,6 +413,10 @@ class ForwardingPolicyService extends ChangeNotifier {
     _topologySub = _messageRepository.topologyStream.listen(_onTopologyEvent);
     _capabilitySub =
         _messageRepository.capabilityStream.listen(_onCapabilityEvent);
+    // One at a time, so that they stay in order.
+    _heardPacketSub = _messageRepository.heardPackets
+        .asyncMap(_onHeardPacket)
+        .listen((_) {});
 
     _locationsSub =
         _database.peersDao.watchPeersWithLocation().listen((locations) {
@@ -448,6 +461,32 @@ class ForwardingPolicyService extends ChangeNotifier {
     if (_shouldRun) {
       unawaited(_applyPolicyIfNeeded(trigger: 'topology'));
     }
+  }
+
+  /// Forwarding V2 finds fixed repeaters from the copies of team messages.
+  Future<void> _onHeardPacket(Uint8List raw) async {
+    if (!_v2Selected) return;
+    final hash =
+        parseTrackingChannelHash(_settings.settings.telemetryChannelHash);
+    final channel = hash == null
+        ? null
+        : await _database.channelsDao.getChannelByHash(hash);
+    if (channel == null) return;
+    final packet = await HeardPacket.read(raw, channel.sharedKey);
+    if (packet == null) return;
+    final key = packet.sender == _connectionViewModel.deviceName
+        ? _connectionViewModel.deviceCapabilities?.publicKey
+        : _peers.uniqueByRadioName(packet.sender)?.radioPublicKey;
+    if (key == null) return;
+    final id = _id(key);
+    recorder.add('copy', {
+      'from': _short(id),
+      'sent': packet.sentAt,
+      'update': packet.isUpdate,
+      'path': packet.path,
+    });
+    _topologyStrategy.onCopy(id, packet);
+    _notifyIfRecordChanged();
   }
 
   void _onStrategyStateChanged() {
@@ -784,6 +823,7 @@ class ForwardingPolicyService extends ChangeNotifier {
     _telemetrySub?.cancel();
     _topologySub?.cancel();
     _capabilitySub?.cancel();
+    _heardPacketSub?.cancel();
     _moveTimer?.cancel();
     _locationsSub?.cancel();
     _resolveStrategy().reset();

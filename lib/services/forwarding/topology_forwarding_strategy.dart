@@ -9,6 +9,7 @@ import 'package:meshcore_team/models/topology_message.dart';
 import 'package:meshcore_team/models/turn_list.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_strategy.dart';
 import 'package:meshcore_team/services/forwarding/forwarding_v2.dart';
+import 'package:meshcore_team/services/forwarding/heard_packet.dart';
 
 /// Forwarding V2 in the app: feeds [ForwardingV2] with what arrives, and turns
 /// its decisions into the lists the radio takes. Off by default; chosen on the
@@ -23,7 +24,13 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
   final List<String> Function(List<String> keys, String me)? Function()?
       slotOrder;
 
-  ForwardingV2 _v2 = ForwardingV2();
+  /// Keys of the people in the group, as far as known, in lower-case hex.
+  final Iterable<String> Function() team;
+
+  /// See [ForwardingV2.onRepeater].
+  final void Function(String id, bool works)? onRepeater;
+
+  late ForwardingV2 _v2 = ForwardingV2(onRepeater: onRepeater);
   V2Decision? _last;
 
   TopologyForwardingStrategy({
@@ -31,7 +38,11 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
     required this.interval,
     this.now = DateTime.now,
     this.slotOrder,
+    this.team = _nobody,
+    this.onRepeater,
   });
+
+  static Iterable<String> _nobody() => const [];
 
   @override
   String get modeKey => 'topology';
@@ -59,6 +70,7 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
       event.senderName,
       event.pathLen,
       event.receivedAt,
+      event.sentAt,
       isTracker: event.telemetry.isAutonomousDevice,
     );
   }
@@ -72,6 +84,7 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
       event.senderName,
       event.pathLen,
       event.receivedAt,
+      event.sentAt,
       record: checksum == null || m.latitude == null || m.longitude == null
           ? null
           : V2Record(
@@ -84,7 +97,8 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
     );
   }
 
-  void _heard(String? key, String name, int pathLen, DateTime at,
+  void _heard(
+      String? key, String name, int pathLen, DateTime at, int? sentAt,
       {V2Record? record, bool isTracker = false}) {
     if (key == null) {
       _v2.heardStranger(at, name);
@@ -94,9 +108,33 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
           name: name,
           interval: interval(),
           record: record,
-          isTracker: isTracker);
+          isTracker: isTracker,
+          message: sentAt == null ? null : (key, sentAt, true));
     }
   }
+
+  /// A copy of a message from [key] (first 6 bytes, hex), which may be this
+  /// phone's own.
+  void onCopy(String key, HeardPacket packet) {
+    final me = _me;
+    if (me == null) return;
+    var sentAt = packet.sentAt;
+    final own = _ownSentAt;
+    if (key == me &&
+        packet.isUpdate &&
+        own != null &&
+        (sentAt - own).abs() <= _ownClockSlack) {
+      sentAt = own;
+    }
+    _v2.copy(now(), me, interval(), key, (key, sentAt, packet.isUpdate),
+        packet.path,
+        team: team());
+  }
+
+  /// When this phone's last update was sent (Unix seconds). The time in the
+  /// message is set a moment earlier, and updates are at least 15 s apart.
+  int? _ownSentAt;
+  static const int _ownClockSlack = 5;
 
   /// Number of members and the bytes that follow it in the next #T:; null
   /// while the radio's key isn't known.
@@ -118,14 +156,21 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
 
   /// This phone's own update was sent from here, with the latest
   /// [outgoingRecord].
-  void onSent(double latitude, double longitude) =>
-      _v2.sent(latitude, longitude);
+  void onSent(double latitude, double longitude) {
+    _v2.sent(latitude, longitude);
+    final me = _me;
+    if (me == null) return;
+    final sentAt = _ownSentAt = now().millisecondsSinceEpoch ~/ 1000;
+    _v2.copy(now(), me, interval(), me, (me, sentAt, true), const []);
+  }
 
   /// For the diagnostics; empty while the radio's key isn't known.
   List<V2MemberStatus> get status {
     final me = _me;
     return me == null ? const [] : _v2.status(now(), me, interval());
   }
+
+  List<V2RepeaterStatus> get repeaters => _v2.repeaterStatus(now());
 
   (List<String>, Set<String>)? get lastSent => _v2.lastSent;
 
@@ -136,8 +181,9 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
 
   @override
   void reset() {
-    _v2 = ForwardingV2();
+    _v2 = ForwardingV2(onRepeater: onRepeater);
     _last = null;
+    _ownSentAt = null;
   }
 
   @override

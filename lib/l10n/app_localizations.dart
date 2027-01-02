@@ -3891,7 +3891,7 @@ abstract class AppLocalizations {
   /// No description provided for @fwdV2Legend.
   ///
   /// In en, this message translates to:
-  /// **'Each row is one phone. ✓ received directly, · not directly, ? unknown'**
+  /// **'Each row is one phone. ✓ received directly or through a fixed repeater, · not, ? unknown'**
   String get fwdV2Legend;
 
   /// No description provided for @fwdV2Age.
@@ -4007,6 +4007,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share recordings ({count})'**
   String fwdV2ShareRecordings(int count);
+
+  /// No description provided for @fwdV2Repeaters.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed repeaters'**
+  String get fwdV2Repeaters;
+
+  /// No description provided for @fwdV2NoRepeaters.
+  ///
+  /// In en, this message translates to:
+  /// **'None found'**
+  String get fwdV2NoRepeaters;
+
+  /// No description provided for @fwdV2RepeaterRepeats.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats'**
+  String get fwdV2RepeaterRepeats;
+
+  /// No description provided for @fwdV2RepeaterState.
+  ///
+  /// In en, this message translates to:
+  /// **'State'**
+  String get fwdV2RepeaterState;
+
+  /// No description provided for @fwdV2RepeaterWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'working'**
+  String get fwdV2RepeaterWorks;
+
+  /// No description provided for @fwdV2RepeaterStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'stopped'**
+  String get fwdV2RepeaterStopped;
 
   /// No description provided for @fwdV2Slots.
   ///
