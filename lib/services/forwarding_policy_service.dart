@@ -690,6 +690,17 @@ class ForwardingPolicyService extends ChangeNotifier {
     return run;
   }
 
+  Future<bool> _sendMaxHops(ForwardingDecision decision, String trigger) async {
+    final ok = await _connectionViewModel.setMaxHops(decision.maxHops);
+    if (!ok) {
+      _lastPolicyError = 'Failed to set max hops';
+      _recordApplied(decision, trigger, error: _lastPolicyError);
+      notifyListeners();
+      debugPrint('[ForwardingPolicy] ❌ Failed to set max hops');
+    }
+    return ok;
+  }
+
   Future<void> _applyPolicyNow({required String trigger}) async {
     final override = _debugOverride;
     if (override == null ? !_shouldRun : !_canPushOverride) return;
@@ -719,14 +730,11 @@ class ForwardingPolicyService extends ChangeNotifier {
       return;
     }
 
-    final maxHopsOk = await _connectionViewModel.setMaxHops(decision.maxHops);
-    if (!maxHopsOk) {
-      _lastPolicyError = 'Failed to set max hops';
-      _recordApplied(decision, trigger, error: _lastPolicyError);
-      notifyListeners();
-      debugPrint('[ForwardingPolicy] ❌ Failed to set max hops');
-      return;
-    }
+    // An empty list means everyone. So a list goes before its hop limit, or the
+    // radio would repeat everyone until it arrives (B-038). Without a list the
+    // limit goes first: 0 must be there before the old list is cleared.
+    final listFirst = decision.maxHops > 0 && decision.prefixes.isNotEmpty;
+    if (!listFirst && !await _sendMaxHops(decision, trigger)) return;
 
     // Before the forward list: a sender moving from that list to this one is
     // then never on neither. Firmware without backups refuses it; forwarders
@@ -749,6 +757,7 @@ class ForwardingPolicyService extends ChangeNotifier {
       debugPrint('[ForwardingPolicy] ❌ Failed to set forward list');
       return;
     }
+    if (listFirst && !await _sendMaxHops(decision, trigger)) return;
 
     _lastPolicyPushAt = now;
     _lastPolicySignature = signature;
