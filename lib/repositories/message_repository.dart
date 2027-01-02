@@ -2413,8 +2413,12 @@ class MessageRepository {
   /// Puts the sender of an unstored advert on the radio as a contact.
   Future<void> _addFromAdvert(Uint8List frame, String name) async {
     debugPrint('[Discovery] ➕ Adding "$name" from an unstored advert');
+    // Without its last field, lastmod, the radio uses its current time. With
+    // that of a kept advert, the contact could be older than our last sync,
+    // and the one below would skip it.
+    final record = Uint8List.sublistView(frame, 0, frame.length - 4);
     final ok = await _bleManager
-        .sendFrame(BleCommands.buildAddUpdateContactFromAdvert(frame));
+        .sendFrame(BleCommands.buildAddUpdateContactFromAdvert(record));
     if (!ok) {
       debugPrint('[Discovery] ❌ Failed to add contact "$name"');
       return;
