@@ -2165,9 +2165,9 @@ class MessageRepository {
 
   final Map<String, _DiscoveryAttempt> _discovery = {};
 
-  // Fast discovery (forwarding V2): each phone advertises once by itself (see
-  // CapabilityPublisher), adverts that come before the sender is known are
-  // kept, and one phone's request serves everyone.
+  // Fast discovery (forwarding V2): phones advertise only when asked, adverts
+  // that come before the sender is known are kept, and one phone's request
+  // serves everyone.
 
   /// Wait before asking, so that one phone asks and the others hear it.
   static const Duration _askDelay = Duration(seconds: 3);
