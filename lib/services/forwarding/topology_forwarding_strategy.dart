@@ -104,6 +104,7 @@ class TopologyForwardingStrategy implements ForwardingStrategy {
       _v2.heardStranger(at, name);
     } else if (key != _me) {
       _v2.heard(at, key,
+          me: _me,
           pathLen: pathLen,
           name: name,
           interval: interval(),

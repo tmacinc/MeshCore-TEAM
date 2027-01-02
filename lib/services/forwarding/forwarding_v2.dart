@@ -205,6 +205,10 @@ class ForwardingV2 {
   final Map<String, int> _path = {};
   final Map<String, bool> _direct = {};
   final Map<String, (DateTime, V2Record?)> _records = {};
+
+  /// Phone -> its last report whose member list matched this phone's at some
+  /// moment, with whom it receives directly.
+  final Map<String, (DateTime, V2Record, Set<String>)> _understood = {};
   final Set<String> _trackers = {};
   final Map<String, DateTime> _strangers = {};
   final Map<String, DateTime> _linger = {};
@@ -275,10 +279,11 @@ class ForwardingV2 {
 
   /// A location update from [peer]. [record] is null if it carried none this
   /// app can read, as from a tracker or a phone on V1. [message] is the one
-  /// its copies were reported under.
+  /// its copies were reported under. [me] is null while it isn't known.
   void heard(
     DateTime now,
     String peer, {
+    required String? me,
     required int pathLen,
     required String name,
     required Duration interval,
@@ -318,7 +323,17 @@ class ForwardingV2 {
     _strangers.remove(name);
     isTracker ? _trackers.add(peer) : _trackers.remove(peer);
     if (!isTracker) _records[peer] = (now, record);
+    // No longer on V2, so its earlier reports don't count either.
+    if (record == null) _understood.remove(peer);
+    if (me != null) _understand(members(now, me, interval));
     _refresh(now, interval);
+  }
+
+  void _understand(List<String> members) {
+    for (final MapEntry(key: m, value: (at, record)) in _records.entries) {
+      final direct = record?.directOf(members);
+      if (direct != null) _understood[m] = (at, record!, direct);
+    }
   }
 
   /// A location update from someone whose key isn't known yet.
@@ -530,17 +545,33 @@ class ForwardingV2 {
     final positions = <String, V2Record>{};
     final direct = <String, Set<String>>{};
     final missing = <String>[];
+    final silent = <String>[];
+    _understand(members);
     for (final m in phones) {
       if (m == me) continue;
-      final (at, record) = _records[m] ?? (now, null);
-      final flags = fresh(at) ? record?.directOf(members) : null;
-      if (flags == null) {
-        missing.add(m);
+      final report = _understood[m];
+      if (report != null && !fresh(_last[m]!)) {
+        silent.add(m);
+        positions[m] = report.$2;
+      } else if (report != null && fresh(report.$1)) {
+        // Its latest may refer to another list: lists differ for a moment
+        // whenever somebody leaves them.
+        positions[m] = report.$2;
+        direct[m] = report.$3;
       } else {
-        positions[m] = record!;
-        direct[m] = flags;
+        missing.add(m);
       }
     }
+    // A silent phone is taken to be where it last was, with links only to
+    // those who still say they hear it. This phone has missed too many of its
+    // messages to be one of them.
+    final heardBy = {
+      for (final m in silent)
+        m: {
+          for (final e in direct.entries)
+            if (e.value.contains(m)) e.key,
+        },
+    };
     final strangers = [
       for (final e in _strangers.entries)
         if (fresh(e.value)) e.key,
@@ -558,6 +589,7 @@ class ForwardingV2 {
     }
     positions[me] = mine;
     direct[me] = _mineDirect;
+    direct.addAll(heardBy);
 
     final everyoneDirect = phones.every(
         (z) => members.every((a) => a == z || direct[z]!.contains(a)));
@@ -571,6 +603,9 @@ class ForwardingV2 {
       _fullSince = null;
     }
 
+    // Nobody hears them, so nobody can help them, nor can they help.
+    direct.removeWhere((m, _) => heardBy[m]?.isEmpty ?? false);
+
     final repeat = <String>{};
     final backup = <String, Set<String>>{};
     final repeaters = <String, Set<String>>{};
@@ -579,7 +614,7 @@ class ForwardingV2 {
       final roles = chooseForwarders(s, members, positions, direct,
           held: _held.putIfAbsent(s, () => {}));
       // The phone furthest from the sender never has a role otherwise.
-      if (roles.length == phones.length) _noRoute.add(s);
+      if (roles.length == direct.length) _noRoute.add(s);
       repeaters[s] = roles.keys.toSet();
       final waits = roles[me];
       if (waits == null) continue;
@@ -626,8 +661,8 @@ class ForwardingV2 {
 /// 3.6: who repeats [sender]'s messages. Phone -> the forwarders it waits for;
 /// an empty set means it repeats at once.
 ///
-/// [positions] and [direct] hold every phone. Members without them are
-/// trackers, which only send.
+/// [positions] and [direct] hold every phone. Members without [direct] are
+/// trackers, which only send, and silent phones that nobody hears.
 ///
 /// The closest phone forwards. GPS error must not keep changing which one that
 /// is, so phones at most [_sameDistance] further count as equally close, and
